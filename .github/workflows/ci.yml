@@ -113,6 +113,8 @@ jobs:
           from pathlib import Path
           from zipfile import ZipFile
 
+          import sys
+          sys.path.insert(0, str(Path.cwd()))
           from scripts.build_financial_model import validate_generated_workbook
 
           required = [
@@ -212,6 +214,17 @@ jobs:
                   raise SystemExit(f"Manifest size mismatch: {artifact_path}")
               if metadata.get("sha256") != sha256(path):
                   raise SystemExit(f"Manifest hash mismatch: {artifact_path}")
+
+          bi_dir = Path("public/downloads")
+          bi = json.loads((bi_dir / "dmx-bi-manifest.json").read_text(encoding="utf-8"))
+          assert bi["facts"] == bi["parityRows"] == 320
+          assert bi["checks"] == 35 and bi["failedChecks"] == 0
+          for name, digest in bi["files"].items():
+              assert sha256(bi_dir / name) == digest, name
+          for name in ["DMX_Financial_Analytics.xlsx", "DMX_PowerBI_Project.zip"]:
+              with ZipFile(bi_dir / name) as archive:
+                  assert archive.testzip() is None, name
+          print("BI artifacts validated:", bi)
 
           print("Verified generated artifacts:")
           for path in required:
