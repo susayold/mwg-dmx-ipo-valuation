@@ -54,6 +54,12 @@ jobs:
           set -euo pipefail
           cp -a _ci_artifacts/. .
 
+      - name: Build analytics assets for manual deployment
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python -m pip install -r requirements-artifacts.txt
+          python scripts/build_bi_suite.py
+
       - name: Validate standalone portfolio
         run: node --test tests/standalone-html.test.mjs
 
@@ -69,6 +75,7 @@ jobs:
           install -m 0644 public/three-statement-data.js _site/public/three-statement-data.js
           install -m 0644 public/standalone-site.js _site/public/standalone-site.js
           cp -a public/downloads/. _site/public/downloads/
+          cp -a bi _site/bi
           touch _site/.nojekyll
 
       - name: Upload GitHub Pages artifact
@@ -86,3 +93,20 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Check out deployed source for browser verification
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Install browser verification dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+      - name: Capture deployed analytics studio
+        run: python scripts/capture_bi_studio.py
+      - name: Upload live website screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dmx-studio-live-screenshots
+          path: studio-screenshots/
+          if-no-files-found: warn

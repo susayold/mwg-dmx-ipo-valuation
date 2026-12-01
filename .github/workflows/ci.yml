@@ -102,6 +102,9 @@ jobs:
       - name: Build memo and validation artifacts
         run: python scripts/build_reports.py
 
+      - name: Build financial analytics and native report source
+        run: python scripts/build_bi_suite.py
+
       - name: Verify generated artifacts
         shell: python
         run: |
@@ -234,3 +237,8 @@ jobs:
             public/downloads/three_statement_manifest.json
             public/three-statement-data.js
             public/standalone-site.js
+            public/downloads/DMX_Financial_Analytics.xlsx
+            public/downloads/DMX_PowerBI_Project.zip
+            public/downloads/DMX_Excel_PowerQuery.m
+            public/downloads/dmx-bi-data.js
+            public/downloads/dmx-bi-manifest.json

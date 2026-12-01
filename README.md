@@ -12,6 +12,10 @@ An end-to-end financial-analysis portfolio project covering the completed Điệ
 
 ![MWG after the DMX IPO](public/og.png)
 
+## Financial Analytics Studio
+
+[Open the interactive Financial Analytics Studio](https://susayold.github.io/mwg-dmx-ipo-valuation/bi/). The original valuation remains intact. This extension adds a formula-based Excel financial analysis workbook, source-level reconciliation against SQLite, a native-format editable Power BI project (PBIP/PBIR/TMSL), and eleven HTML analytics and methodology views. Power BI Desktop opening, refresh and native rendering require Windows verification; the website is an HTML preview, not an embedded Power BI report. Later issuer operating updates are isolated from the frozen three-statement model.
+
 ## Recruiter quick tour
 
 | Start here | What it demonstrates |
