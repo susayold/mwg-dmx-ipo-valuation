@@ -249,7 +249,7 @@ export default function Home() {
 
       <section className="section performance-section">
         <div className="section-heading compact">
-          <span className="eyebrow">03 / Current evidence</span>
+          <span className="eyebrow">03 / Operating performance</span>
           <h2>Growth is visible. Cash quality still needs watching.</h2>
         </div>
 
@@ -344,7 +344,7 @@ export default function Home() {
 
       <section className="section forecast-section" id="forecast">
         <div className="section-heading">
-          <span className="eyebrow">08 / Forecast evidence</span>
+          <span className="eyebrow">08 / Forecast analysis</span>
           <h2>Management&apos;s case is a benchmark—not the answer.</h2>
           <p>
             The model stores management guidance separately from Bear, Base and

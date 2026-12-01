@@ -77,7 +77,7 @@ In a CV or interview, the project can be described as: **“Built an auditable t
 
 The model uses the final allocation, not the planned 179.5 million-share maximum. The 13.1 million unallocated shares are excluded from post-offer capital. Resolution 15 discloses estimated net proceeds of VND 13,215.080bn—gross proceeds of VND 13,315.080bn less VND 100.000bn of estimated issuance costs—and a plan to use that amount to repay debt during 2026. The valuation treats this as a **pro forma transaction adjustment**, not evidence that repayment had already been disbursed at the data cut-off. “Nearly 86%” remains a rounded disclosure; calculations labelled `~86%` are model approximations, not an exact shareholder-register result.
 
-## Operating evidence
+## Operating performance
 
 | Q1 metric | 2025 | 2026 | Change |
 | --- | ---: | ---: | ---: |
