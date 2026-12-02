@@ -30,7 +30,7 @@ An end-to-end financial-analysis portfolio project covering the completed Điệ
 | [Validation report](public/downloads/validation_report.html) | Accounting and data-quality checks |
 | [Analytics engine](analytics/) | Python/SQLite normalization, ratios, validation and valuation logic |
 
-The root [`index.html`](index.html) is intentionally standalone: it opens directly without Node.js or Python and is the exact entry point deployed by GitHub Pages.
+The root [`index.html`](index.html) now opens the unified Financial Intelligence application. The original research interface is preserved in [`research-archive.html`](research-archive.html) in the repository, not served as the public home page. Technical documentation and editable BI artifacts remain available in this repository.
 
 ## Why this case?
 

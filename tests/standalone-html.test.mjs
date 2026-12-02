@@ -5,7 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const htmlPath = path.join(root, "index.html");
+const htmlPath = path.join(root, "research-archive.html");
 const threeStatementScriptPath = path.join(root, "public", "three-statement-data.js");
 const standaloneScriptPath = path.join(root, "public", "standalone-site.js");
 const ciWorkflowPath = path.join(root, ".github", "workflows", "ci.yml");
@@ -15,7 +15,7 @@ async function loadHtml() {
   return readFile(htmlPath, "utf8");
 }
 
-test("root index.html is a standalone recruiter-facing portfolio", async () => {
+test("archived research retains the original standalone valuation and disclosures", async () => {
   const html = await loadHtml();
 
   assert.match(html, /^<!doctype html>/i);
@@ -115,7 +115,7 @@ test("CI research artifact carries standalone site scripts", async () => {
   assert.match(uploadBlock, /public\/standalone-site\.js/);
 });
 
-test("all local links and assets in index.html exist in the repository", async () => {
+test("all local links and assets in archived research exist in the repository", async () => {
   const html = await loadHtml();
   const references = [
     ...html.matchAll(/(?:href|src)="([^"]+)"/gi),
@@ -139,4 +139,23 @@ test("all local links and assets in index.html exist in the repository", async (
     const targetStat = await stat(target);
     assert.ok(targetStat.isFile(), `reference is not a file: ${reference}`);
   }
+});
+
+
+test("primary entry point is the financial application, not a research landing page", async () => {
+  const html = await readFile(path.join(root, "index.html"), "utf8");
+  const legacy = await readFile(path.join(root, "bi", "index.html"), "utf8");
+  for (const page of [html, legacy]) {
+    assert.match(page, /Financial Intelligence/);
+    assert.match(page, /id="export-report"/);
+    assert.match(page, /id="print-report"/);
+    assert.match(page, /id="tabs"/);
+    assert.match(page, /dmx-bi-data\.js/);
+    assert.doesNotMatch(page, /recruiter|data pipeline|inspect DAX|evidence boundary/i);
+  }
+  const script = await readFile(path.join(root, "bi", "studio.js"), "utf8");
+  assert.doesNotThrow(() => new Function(script));
+  assert.match(script, /function calculateDCF/);
+  assert.match(script, /function calculateSOTP/);
+  assert.match(script, /function exportReport/);
 });

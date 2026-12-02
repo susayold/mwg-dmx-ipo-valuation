@@ -75,7 +75,8 @@ jobs:
           install -m 0644 public/three-statement-data.js _site/public/three-statement-data.js
           install -m 0644 public/standalone-site.js _site/public/standalone-site.js
           cp -a public/downloads/. _site/public/downloads/
-          cp -a bi _site/bi
+          install -d _site/bi
+          install -m 0644 bi/index.html bi/studio.css bi/studio.js _site/bi/
           touch _site/.nojekyll
 
       - name: Upload GitHub Pages artifact
