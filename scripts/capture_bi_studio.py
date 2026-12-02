@@ -21,7 +21,7 @@ with sync_playwright() as p:
     for attempt in range(18):
         try:
             page.goto(address("executive",attempt),wait_until="domcontentloaded",timeout=30000)
-            page.get_by_role("heading",name="Overview",exact=True).wait_for(timeout=5000)
+            page.wait_for_function("document.querySelector(\u0027.page-heading h1\u0027)?.textContent === \u0027Overview\u0027",timeout=5000)
             assert abs(float(page.locator('[data-kpi="Net revenue"]').inner_text().replace(",",""))-32541.95009189)<.06
             break
         except Exception:
@@ -29,7 +29,7 @@ with sync_playwright() as p:
             time.sleep(6)
     def open_page(route,title):
         page.goto(address(route,99),wait_until="domcontentloaded",timeout=30000)
-        page.get_by_role("heading",name=title,exact=True).wait_for(timeout=10000)
+        page.wait_for_function("(title)=>document.querySelector(\u0027.page-heading h1\u0027)?.textContent===title",arg=title,timeout=10000)
         page.evaluate("document.fonts.ready")
     def value():
         return float(page.locator("#valuation-result").inner_text().replace(",",""))
@@ -100,7 +100,7 @@ with sync_playwright() as p:
         assert resp.ok and len(resp.body())>1000,(f,resp.status)
     actions.append("All three financial report downloads available")
     page.goto(URL+"bi/#excel",wait_until="domcontentloaded")
-    page.get_by_role("heading",name="Reports & exports",exact=True).wait_for(timeout=10000)
+    page.wait_for_function("document.querySelector(\u0027.page-heading h1\u0027)?.textContent === \u0027Reports & exports\u0027",timeout=10000)
     actions.append("Old portfolio link resolves to the same application")
     page.set_viewport_size({"width":390,"height":844})
     for route,title in [("executive","Overview"),("valuation","Valuation"),("income","Income statement")]:

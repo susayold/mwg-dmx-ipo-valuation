@@ -289,7 +289,7 @@ function controls(){
 function icon(path){return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'}
 function renderNav(){ $("#tabs").innerHTML=pages.map(([id,t,desc,path])=>(groups[id]?'<div class="nav-group">'+e(groups[id])+'</div>':"")+'<a href="#'+id+'" '+(state.page===id?'class="active" aria-current="page"':"")+'>'+icon(path)+'<span>'+e(t)+'</span></a>').join(""); }
 function render(){
- const hash=decodeURIComponent(location.hash.slice(1));state.page=renderers[hash]?hash:aliases[hash]||"executive";
+ let hash=location.hash.slice(1);try{hash=decodeURIComponent(hash)}catch{}state.page=Object.hasOwn(renderers,hash)?hash:aliases[hash]||"executive";
  const pg=pages.find(x=>x[0]===state.page);
  renderNav();$("#breadcrumb").textContent=pg[1];document.title=pg[1]+" | MWG / DMX Financial Intelligence";
  $("#content").innerHTML='<div class="page-heading"><div><div class="eyebrow">MWG / DMX · Financial intelligence</div><h1>'+e(pg[1])+'</h1><p>'+e(pg[2])+'</p></div><div class="date-label">'+(periodPages.has(state.page)?"Reporting period":"Coverage")+'<strong>'+e(periodPages.has(state.page)?periodLabel(state.period):state.page==="forecast"?"Through 10M 2026":"FY2023 – 2026")+'</strong></div></div>'+(periodPages.has(state.page)?controls():"")+renderers[state.page]();
@@ -327,6 +327,7 @@ function exportReport(){
  const file=new Blob(["\ufeff"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
  const url=URL.createObjectURL(file),link=document.createElement("a");link.href=url;link.download="DMX_"+state.page+"_"+(periodPages.has(state.page)?state.period.replace(/\s/g,"_"):state.mode)+".csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+$(".skip-link").addEventListener("click",ev=>{ev.preventDefault();$("#content").focus();$("#content").scrollIntoView({block:"start"})});
 $("#export-report").addEventListener("click",exportReport);$("#print-report").addEventListener("click",()=>window.print());
 window.addEventListener("hashchange",()=>{render();window.scrollTo(0,0)});
 render();

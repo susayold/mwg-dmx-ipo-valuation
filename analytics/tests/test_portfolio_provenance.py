@@ -21,9 +21,10 @@ class PortfolioProvenanceTests(unittest.TestCase):
         cls.memo = (ROOT / "reports" / "RESEARCH_REPORT.md").read_text(
             encoding="utf-8"
         )
-        cls.index_html = (ROOT / "index.html").read_text(encoding="utf-8")
+        cls.index_html = (ROOT / "research-archive.html").read_text(encoding="utf-8")
+        cls.application = (ROOT / "bi" / "studio.js").read_text(encoding="utf-8")
 
-    def test_public_primary_links_are_registered_canonical_urls(self) -> None:
+    def test_archived_primary_links_are_registered_canonical_urls(self) -> None:
         source_ids = [
             "DMX_IPO_RESULT_2026",
             "DMX_DATA_2026Q1",
@@ -51,6 +52,14 @@ class PortfolioProvenanceTests(unittest.TestCase):
         self.assertIn("issuer operating update; unaudited", self.index_html)
         self.assertIn("management-adjusted like-for-like", self.index_html)
         self.assertNotIn("85.9%", self.index_html)
+
+    def test_application_preserves_financial_disclosures(self) -> None:
+        self.assertIn("Nearly 86%", self.application)
+        self.assertIn("approximate 86% ownership stake", self.application)
+        self.assertIn("Management like-for-like comparator is separate from statutory results.", self.application)
+        self.assertIn("not an actual post-IPO financial statement", self.application)
+        self.assertIn("not a target price", self.application)
+        self.assertNotIn("85.9%", self.application)
 
 
 if __name__ == "__main__":
