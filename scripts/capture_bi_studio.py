@@ -1,8 +1,11 @@
-"""Browser acceptance tests against the deployed financial application."""
+"""Browser acceptance tests against a staged or deployed financial application."""
+import argparse
 import csv, io, json, os, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-URL = "https://susayold.github.io/mwg-dmx-ipo-valuation/"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--url", default="https://susayold.github.io/mwg-dmx-ipo-valuation/")
+URL = parser.parse_args().url.rstrip("/") + "/"
 routes = [
  ("executive","Overview"), ("income","Income statement"), ("balance","Balance sheet"),
  ("cash","Cash flow"), ("wc","Working capital"), ("ratios","Financial ratios"),
@@ -107,7 +110,14 @@ with sync_playwright() as p:
         open_page(route,title)
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2"),("mobile",route)
         page.screenshot(path=str(out/("mobile-"+route+".png")),full_page=True)
-    actions.append("Mobile layout: overview, valuation and income statement")
+    for width in (320, 768):
+        page.set_viewport_size({"width": width, "height": 844})
+        open_page("valuation", "Valuation")
+        page.locator('[data-mode="SOTP"]').click()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2"), ("SOTP", width)
+        page.locator('[data-mode="DCF"]').click()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2"), ("DCF", width)
+    actions.append("Mobile layout: overview, valuation (SOTP and DCF) and income statement")
     assert not errors,errors
     browser.close()
 (out/"audit.json").write_text(json.dumps({"pages":audit,"functional_checks":actions,"errors":errors},indent=2),encoding="utf-8")
