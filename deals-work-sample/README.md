@@ -1,0 +1,48 @@
+# DMX | Post-IPO reviewer guide
+
+**Keep the review open. Do not reprice the July model.** Operating cash flow fell **VND 3,482bn** year on year despite **VND 4,058bn** more operating cash before working capital. A **VND 6,394bn adverse working-capital swing**, concentrated in inventory and payables, explains the disconnect. Separately, reconcile September issuance cash to October’s documented use before adjusting post-IPO cash and debt.
+
+[**Download editable Excel**](DMX_Post_IPO_Workpaper.xlsx) · [**Read the deal lead memo**](DMX_POST_IPO_DESK_REVIEW.md) · [Issuer cash-flow statement](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10)
+
+![Keep the review open: illustrated decision summary](preview/decision.svg)
+
+[01 · Follow the cash](#01-follow-the-cash) · [02 · Use the workbook](#02-use-the-workbook) · [03 · Decide what evidence to request](#03-evidence-before-repricing)
+
+> Independent public-source desk review. DMX consolidated; September actuals and a separately dated October proceeds report. This is not a PwC work product or a valuation update.
+
+[![Actual Excel Review tab with proceeds bases, September liquidity and open review gates](preview/review.jpg)](preview/review.jpg)
+
+## 01 Follow the cash
+
+| 9M 2026 minus 9M 2025 | Impact on CFO, VND bn |
+|:---|---:|
+| Higher operating cash before WC changes | +4,058.070 |
+| Higher cash absorption from inventory | **−4,331.051** |
+| Lower cash contribution from payables | **−2,535.811** |
+| Receivables +441.932 and prepayments +31.124 | +473.056 |
+| Higher interest paid | −383.034 |
+| Higher cash tax paid | −763.180 |
+| **Operating cash flow change** | **−3,481.949** |
+
+Source: [DMX interim consolidated cash flow, lines 08–20](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10). Values rounded independently. Working capital absorbed **4,993.468bn** in 9M 2026 versus providing **1,400.337bn** the previous year.
+
+**What is proven:** stock absorbed more cash while payables supplied less incremental cash. Payables still contributed cash in both periods; the negative figure is the change in that contribution. Inventory and payables account for **6,866.862bn** of gross deterioration, partly offset by receivables and prepayments. Inventory alone explains **68%** of the net working-capital deterioration. Both annual CFO bridges reconcile with a zero residual before rounding.
+
+**What is not proven:** whether this was a seasonal and reversible build, whether sell-through slowed, or whether suppliers shortened terms. Before a recovery goes into the forecast, segment inventory by category and age, compare receipts and sell-through with the same selling season, and reconcile supplier terms and actual payment days. Compare October/November sell-through and gross margins for September stock against prior-year matched promotional weeks. For payables, match vendor, category and invoice cohort; a shift in settlement dates alone does not prove worse terms. Use a separate forecast if aged stock requires markdowns or effective payment periods have persistently shortened.
+
+## 02 Use the workbook
+
+[![Actual Excel Cash Conversion tab: the inventory and payable movements and the tie to reported CFO](preview/cash-conversion.jpg)](preview/cash-conversion.jpg)
+
+1. **Review → IPO Bridge:** compare gross proceeds, the July allocation plan, September issue cash and October use. Keep definitions and cutoff dates separate.
+2. **Cash Conversion:** follow rows 16–24 including reported CFO. Rows 26–31 are a balance-sheet proxy, not a substitute for the cash-flow evidence.
+3. **Sources and Checks:** green numbers link to source inputs; dark formulas calculate results. Amber flags show items still needing review. Follow source IDs to the filing and page.
+4. **Controlled edit:** in a copy, change the offer price in **Sources!C8** from 80,000 to 81,000. Calculated gross proceeds change and the gross tie fails; the September cash line does not change. Reopen the original for the public-source record.
+
+## 03 Evidence before repricing
+
+- **Settlement:** map escrow and bank value dates, the general ledger and lender confirmations. Do not infer that differences across reporting bases are fees; do not count the IPO or repayment twice.
+- **Cash availability:** separate cash from deposits, bonds and loans. Obtain maturity, restriction and realizability evidence before treating short-term investments as cash-like. A VND18,000 source extract difference is flagged, not plugged.
+- **Forecast:** compare like-season inventory and supplier terms before using a cash-recovery assumption. The decision is whether the working-capital pressure unwinds, not whether a spreadsheet can hold a higher revenue forecast.
+
+**QA:** 11 arithmetic ties pass, one source extract remains for review. Source links and formulas were checked on the saved workbook. Microsoft Excel Desktop was not tested.

@@ -5,7 +5,7 @@
 
 **Decision: keep the review open.** The October report accounts for all **13,315.080** of gross IPO proceeds. The monthly ledger and bank records are still needed to reconcile the September share-issuance cash-flow line to October's use of proceeds, verify how much cash is available, and explain why earnings grew while operating cash flow fell. Do not use this desk review to reprice the frozen IPO valuation.
 
-[Open the editable workpaper](DMX_Post_IPO_Workpaper.xlsx). The original model, as at 13 July 2026, remains unchanged. This independent sample uses only public disclosures. It is not an audit, a PwC engagement, a transaction valuation or an investment recommendation. Owners below are proposed roles; no requests were sent.
+[Open the illustrated reviewer guide](README.md) or [download the editable workpaper](DMX_Post_IPO_Workpaper.xlsx). The original model, as at 13 July 2026, remains unchanged. This independent sample uses only public disclosures. It is not an audit, a PwC engagement, a transaction valuation or an investment recommendation. Owners below are proposed roles; no requests were sent.
 
 ## 1. Separate the plan, accounting cutoff and use of proceeds
 
@@ -30,6 +30,12 @@ The gross July and October allocations each reconcile. Keep the September cash-f
 Amounts use the rounded [DMX 28 Oct release, p. 3](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/f7/75/f7759125d2a449d790e9695c89179a9a.pdf#page=3). Inventory rose from **22,759** at 31 Dec 2025 to **29,350** at 30 Sep 2026. DMX attributed the inventory build to seasonal preparation. These balance-sheet snapshots point to an investigation; they are not a cash-flow bridge, evidence of impairment or a basis for a normalized working-capital target. [DMX 28 Oct release, pp. 2–3](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/f7/75/f7759125d2a449d790e9695c89179a9a.pdf#page=2).
 
 DMX reported **22%** Q3 consolidated revenue growth versus **27%** management like-for-like growth, which excludes An Khang and AvaKids and includes Thợ DMX. For 9M, the corresponding figures were **25%** and **29%**. Keep the reported, perimeter-adjusted and same-store metrics separate. [DMX 28 Oct release, p. 1](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/f7/75/f7759125d2a449d790e9695c89179a9a.pdf#page=1).
+
+### Cash-flow bridge: the part that explains the decline
+
+The signed statement ties the **3,481.949bn decrease** in CFO to **+4,058.070bn** before working-capital changes, **−6,393.805bn** from working-capital movements, **−383.034bn** additional interest and **−763.180bn** additional cash taxes. Inventory used **4,331.051bn** more cash, and payables provided **2,535.811bn** less cash. Receivables and prepayments partially offset those changes. [DMX interim consolidated cash flow, codes 08–20](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10).
+
+This identifies the cash mechanisms, not the root commercial behavior. To distinguish seasonal stocking from slow-moving inventory, compare sell-through and age by product cohort against the same buying season and match subsequent sales to inventory on hand at close. To distinguish payment timing from worse terms, test matched suppliers against purchases, contractual days and actual payment dates. Do not assume a reversal in the forecast until both tests support it.
 
 ## Requests for the next review
 
