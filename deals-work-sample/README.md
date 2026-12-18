@@ -2,17 +2,19 @@
 
 **Keep the review open. Do not reprice the July model.** Operating cash flow fell **VND 3,482bn** year on year despite **VND 4,058bn** more operating cash before working capital. A **VND 6,394bn adverse working-capital swing**, concentrated in inventory and payables, explains the disconnect. Separately, reconcile September issuance cash to October’s documented use before adjusting post-IPO cash and debt.
 
-[**Start with the Deals portfolio**](web/deals-portfolio.html) · [**Interactive liquidity brief**](web/dmx-ipo-liquidity.html) · [**Draft workbook viewer**](web/dmx-workbook.html) · [**Download editable Excel**](DMX_Post_IPO_Workpaper.xlsx) · [**Read the deal lead memo**](DMX_POST_IPO_DESK_REVIEW.md) · [Issuer cash-flow statement](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10)
+[**Start with the Deals portfolio**](web/deals-portfolio.html) · [**Interactive liquidity brief**](web/dmx-ipo-liquidity.html) · [**Draft workbook viewer**](web/dmx-workbook.html) · [**Filing workpaper XLSX**](DMX_Post_IPO_Workpaper.xlsx) · [**Editable treasury XLSX**](DMX_Treasury_Stress.xlsx) · [**Read the deal lead memo**](DMX_POST_IPO_DESK_REVIEW.md) · [Issuer cash-flow statement](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10)
 
-The draft HTML pages are standalone and do not require a build. From the checked-out draft branch, open `deals-work-sample/web/deals-portfolio.html` in a browser; the GitHub file view shows source, not the runnable pages. In the DMX brief, switch the June balance basis, then follow the highlighted worksheet cells into the companion viewer. The viewer shows saved values and formulas; it does not edit or recalculate the workbook. Open the XLSX in Excel to change assumptions.
+The draft HTML pages are standalone and do not require a build. From the checked-out draft branch, open `deals-work-sample/web/deals-portfolio.html` in a browser; the GitHub file view shows source, not the runnable pages. In the DMX brief, switch the June balance basis, then follow the highlighted worksheet cells into the filing-workpaper viewer. The viewer shows saved values and formulas. It does not edit or recalculate the workbook.
 
 From the repository root, `node deals-work-sample/web/check-liquidity.mjs` checks both scope calculations, evidence sorting and all seven worksheet links against the viewer’s embedded data. It needs no packages and does not replace visual browser QA.
 
 Run `python3 deals-work-sample/web/check-workbook-viewer.py --self-test` to compare the viewer’s embedded cells and formulas with the source XLSX and verify that stale or altered fixture data fails the offline check.
 
-The [payment-date test](web/dmx-treasury-stress.html) uses read-only September cash, time deposits and borrowings with synthetic assumptions for maturities, deposit eligibility and an operating cash floor. It shows scenario headroom and the minimum deposit amount to verify; no result changes the July valuation. Run `node deals-work-sample/web/check-treasury-stress.mjs` to check filed input parity and scenario logic offline.
+The [payment-date test](web/dmx-treasury-stress.html) and [editable treasury workbook](DMX_Treasury_Stress.xlsx) use the same read-only September figures. In Excel, change the four scenario inputs in `Treasury Stress!C9:C12`. Try moving deposit eligibility from 35% to 20% in `C11` to turn modeled headroom of 331.058bn into a modeled gap of 3,026.057bn. Neither scenario changes the July valuation or confirms a payment date.
 
-> The [public workbook viewer](https://susayold.github.io/mwg-dmx-ipo-valuation/public/downloads/deals-work-sample/dmx-post-ipo.html) is an earlier published snapshot. The draft viewer and editable workbook above include the verified Note 5 source correction.
+From the repository root, run `node deals-work-sample/web/check-treasury-stress.mjs && python3 deals-work-sample/web/check-treasury-xlsx.py` to check the browser logic, local download links, workbook checksum, filed inputs and saved opening results. These are offline checks, not an Excel recalculation.
+
+> The [public workbook viewer](https://susayold.github.io/mwg-dmx-ipo-valuation/public/downloads/deals-work-sample/dmx-post-ipo.html) is an earlier published snapshot. The draft filing-workpaper viewer and its XLSX include the verified Note 5 source correction.
 
 ![Keep the review open: illustrated decision summary](preview/decision.svg)
 
