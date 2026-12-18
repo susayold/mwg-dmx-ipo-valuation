@@ -19,12 +19,18 @@ for(const [key,addr] of [['cash','C19'],['deposits','C21'],['debt','C26']]){
 }
 const shown=[...page.matchAll(/<td class="num">([^<]+)<\/td>/g)].map(([,num])=>num);
 assert.deepEqual(shown,['C9','C12','C10'].map(addr=>cell('Cash and Debt',addr)[1]));
-const evidence=[...page.matchAll(/href="(\.\/dmx-workbook\.html\?[^"#]+)"/g)];
+const links=[...page.matchAll(/href="(\.\/dmx-workbook\.html\?[^"#]+)"/g)]
+  .map(([,local])=>new URL(local.replaceAll('&amp;','&'),'https://draft.invalid/').searchParams);
+const evidence=links.filter(k=>!k.has('book'));
 assert.equal(evidence.length,3);
-evidence.forEach(([,local])=>{
-  const k=new URL(local.replaceAll('&amp;','&'),'https://draft.invalid/').searchParams;
-  assert.ok(cell(k.get('sheet'),k.get('cell')));
-});
+assert.ok(evidence.every(k=>cell(k.get('sheet'),k.get('cell'))));
+const companion=links.filter(k=>k.has('book'));
+assert.deepEqual(companion.map(k=>[...k]),[[['book','treasury'],['sheet','Treasury Stress'],['cell','C29']]]);
+const treasuryPacket=viewer.match(/<script id="treasury-data" type="application\/octet-stream">([^<]+)<\/script>/);
+assert.ok(treasuryPacket,'Treasury mode must contain its exact saved values');
+const treasury=JSON.parse(zlib.gunzipSync(Buffer.from(treasuryPacket[1].trim(),'base64')));
+const exampleSheet=treasury.sheets.find(s=>s.name==='Treasury Stress');
+assert.ok(exampleSheet.rows.flatMap(([,cells])=>cells).find(c=>c[0]==='C29'&&c[2]),'CTA reaches the saved headroom formula');
 for(const id of [5,7,25])assert.match(page,new RegExp(`82b2fe1d541c25fd1fa2e939988dc70f\\.pdf#page=${id}"`));
 for(const from of ['deals-portfolio.html','dmx-ipo-liquidity.html'])assert.match(read(from),/href="\.\/dmx-treasury-stress\.html"/);
 assert.match(page,/<noscript>[\s\S]*?331\.058bn modeled headroom/);
