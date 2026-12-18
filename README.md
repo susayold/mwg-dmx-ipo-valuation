@@ -22,6 +22,7 @@ An end-to-end financial-analysis portfolio project covering the completed Điệ
 | --- | --- |
 | [Live portfolio](https://susayold.github.io/mwg-dmx-ipo-valuation/) | Research narrative and interactive Bear/Base/Bull SOTP |
 | [Excel financial model](model/MWG_DMX_IPO_SOTP_Model.xlsx) | Three-year statements, accounting bridges, working-capital/QoE schedules, IPO bridge, DCF, SOTP and QA |
+| [Post-IPO desk review](deals-work-sample/DMX_POST_IPO_DESK_REVIEW.md) | September actuals and October use-of-proceeds evidence; includes a separate Excel workpaper and does not reprice the July case |
 | [Research memo](reports/RESEARCH_REPORT.md) | Long-form investment analysis and limitations |
 | [Source registry](data/source_registry.csv) | 29 official-source records with scope, audit status, URL and SHA-256 |
 | [Three-statement dataset](data/processed/dmx_three_statement_facts.csv) | 320 source-tagged facts covering FY2023–FY2025 and Q1 2026 |
