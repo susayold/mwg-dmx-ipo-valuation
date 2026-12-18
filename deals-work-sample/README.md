@@ -4,6 +4,8 @@
 
 [**Open Excel in the browser**](https://susayold.github.io/mwg-dmx-ipo-valuation/public/downloads/deals-work-sample/dmx-post-ipo.html) · [**Download editable Excel**](DMX_Post_IPO_Workpaper.xlsx) · [**Read the deal lead memo**](DMX_POST_IPO_DESK_REVIEW.md) · [Issuer cash-flow statement](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10)
 
+> The browser workbook is the earlier public snapshot. Download the draft Excel for the verified Note 5 source correction.
+
 ![Keep the review open: illustrated decision summary](preview/decision.svg)
 
 [01 · Follow the cash](#01-follow-the-cash) · [02 · Use the workbook](#02-use-the-workbook) · [03 · Decide what evidence to request](#03-evidence-before-repricing)
@@ -42,7 +44,7 @@ Source: [DMX interim consolidated cash flow, lines 08–20](https://cdnv2-tmdt.d
 ## 03 Evidence before repricing
 
 - **Settlement:** map escrow and bank value dates, the general ledger and lender confirmations. Do not infer that differences across reporting bases are fees; do not count the IPO or repayment twice.
-- **Cash availability:** separate cash from deposits, bonds and loans. Obtain maturity, restriction and realizability evidence before treating short-term investments as cash-like. A VND18,000 source extract difference is flagged, not plugged.
+- **Cash availability:** separate cash from deposits, bonds and loans. Obtain maturity, restriction and realizability evidence before treating short-term investments as cash-like. The original [Note 5 scan](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=25) resolves the VND 18,000 extract discrepancy as a transcription error, not an issuer error.
 - **Forecast:** compare like-season inventory and supplier terms before using a cash-recovery assumption. The decision is whether the working-capital pressure unwinds, not whether a spreadsheet can hold a higher revenue forecast.
 
-**QA:** 11 arithmetic ties pass, one source extract remains for review. Source links and formulas were checked on the saved workbook. Microsoft Excel Desktop was not tested.
+**QA:** 12 arithmetic ties pass on the corrected draft workbook; diligence requests remain open. Source links and formulas were checked on the saved workbook. Microsoft Excel Desktop was not tested.
