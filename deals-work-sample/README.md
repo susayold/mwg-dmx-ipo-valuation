@@ -2,11 +2,13 @@
 
 **Keep the review open. Do not reprice the July model.** Operating cash flow fell **VND 3,482bn** year on year despite **VND 4,058bn** more operating cash before working capital. A **VND 6,394bn adverse working-capital swing**, concentrated in inventory and payables, explains the disconnect. Separately, reconcile September issuance cash to October’s documented use before adjusting post-IPO cash and debt.
 
-[**Interactive liquidity brief**](web/dmx-ipo-liquidity.html) · [**Draft workbook viewer**](web/dmx-workbook.html) · [**Download editable Excel**](DMX_Post_IPO_Workpaper.xlsx) · [**Read the deal lead memo**](DMX_POST_IPO_DESK_REVIEW.md) · [Issuer cash-flow statement](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10)
+[**Start with the Deals portfolio**](web/deals-portfolio.html) · [**Interactive liquidity brief**](web/dmx-ipo-liquidity.html) · [**Draft workbook viewer**](web/dmx-workbook.html) · [**Download editable Excel**](DMX_Post_IPO_Workpaper.xlsx) · [**Read the deal lead memo**](DMX_POST_IPO_DESK_REVIEW.md) · [Issuer cash-flow statement](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10)
 
-The two draft HTML pages are standalone and do not require a build. From the checked-out draft branch, open `deals-work-sample/web/dmx-ipo-liquidity.html` in a browser. Switch the June balance basis, then follow the highlighted worksheet cells into the companion viewer. The viewer shows saved values and formulas; it does not edit or recalculate the workbook. Open the XLSX in Excel to change assumptions.
+The draft HTML pages are standalone and do not require a build. From the checked-out draft branch, open `deals-work-sample/web/deals-portfolio.html` in a browser; the GitHub file view shows source, not the runnable pages. In the DMX brief, switch the June balance basis, then follow the highlighted worksheet cells into the companion viewer. The viewer shows saved values and formulas; it does not edit or recalculate the workbook. Open the XLSX in Excel to change assumptions.
 
 From the repository root, `node deals-work-sample/web/check-liquidity.cjs` checks both scope calculations, evidence sorting and all seven worksheet links against the viewer’s embedded data. It needs no packages and does not replace visual browser QA.
+
+Run `python3 deals-work-sample/web/check-workbook-viewer.py --self-test` to compare the viewer’s embedded cells and formulas with the source XLSX and verify that stale or altered fixture data fails the offline check.
 
 > The [public workbook viewer](https://susayold.github.io/mwg-dmx-ipo-valuation/public/downloads/deals-work-sample/dmx-post-ipo.html) is an earlier published snapshot. The draft viewer and editable workbook above include the verified Note 5 source correction.
 
