@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An independent desktop worksheet for testing hypothetical DMX payment-date liquidity against filed September 2026 balances.">
+<title>DMX | Payment-date liquidity test</title>
+<style>
+:root{color-scheme:light;--paper:#f3f7f7;--white:#fff;--ink:#172d36;--muted:#486269;--navy:#092b36;--line:#c9d9db;--teal:#065b51;--mint:#c7eee2;--red:#893021;--red-bg:#f9e7de;--focus:#a85100;--serif:Georgia,'Times New Roman',serif;--sans:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+*,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.55 var(--sans)}a{color:var(--teal);text-underline-offset:.21em}a:hover{text-decoration-thickness:2px}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:4px}a.skip{position:absolute;top:6px;left:14px;transform:translateY(-150%);z-index:5;background:white;padding:9px 14px}a.skip:focus{transform:none}.wrap{width:min(1140px,calc(100% - 48px));margin:auto}h1,h2,h3,p{margin:0}h1,h2{font-family:var(--serif);line-height:1.07;letter-spacing:-.027em}h1{font-size:clamp(2.5rem,4.8vw,4rem);max-width:23ch;margin:7px 0 14px}h2{font-size:clamp(1.8rem,3.2vw,2.6rem);margin:6px 0 11px}h3{font-size:1.14rem}p+p{margin-top:10px}.eyebrow{font-size:.72rem;letter-spacing:.15em;text-transform:uppercase;font-weight:800;color:var(--teal)}.muted{color:var(--muted)}.fine{font-size:.88rem}.nav,.hero,footer{background:var(--navy);color:white}.nav{border-bottom:1px solid #385661}.nav .wrap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 30px;padding-block:15px}.nav b{color:white;letter-spacing:.05em}.nav nav{display:flex;flex-wrap:wrap;gap:6px 22px}.nav a,.hero a,footer a{color:var(--mint)}.nav a:focus-visible,.hero a:focus-visible,footer a:focus-visible{outline-color:#ffc955}.hero .wrap{display:grid;grid-template-columns:1.5fr .75fr;align-items:end;gap:44px;padding-block:42px 49px}.hero .eyebrow{color:var(--mint)}.hero p:not(.eyebrow){color:#e2eeee}.hero-note{padding:16px 19px;border:1px solid #557681;border-radius:12px;background:#123744}.hero-note strong{color:#fff}.section{padding:34px 0;border-bottom:1px solid var(--line)}.section-desc{max-width:84ch;margin:0 0 19px}.layout{display:grid;grid-template-columns:minmax(320px,.84fr) minmax(0,1.16fr);gap:16px;align-items:start}.card{padding:20px;background:white;border:1px solid var(--line);border-radius:14px;min-width:0}.card+.card{margin-top:0}.controls>h3{margin:4px 0 8px}.preset{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 16px}.field{margin:11px 0}.field label{display:block;font-size:.93rem;font-weight:750;margin-bottom:3px}.field select,.field input{display:block;width:100%;max-width:270px;padding:7px 9px;background:white;color:var(--ink);border:1px solid #7f959b;border-radius:6px;font:inherit}.field [aria-invalid=true]{border:2px solid var(--red)}.field p{margin:4px 0 0}.error{color:var(--red);font-size:.85rem;font-weight:750}button{padding:7px 11px;color:var(--teal);background:#e6f3ef;border:1px solid #a6c9c1;border-radius:7px;font:700 .83rem var(--sans);cursor:pointer}button:hover{background:#d8eee6}button.primary{margin-top:7px;background:var(--teal);color:#fff;font-size:.96rem;padding:10px 15px}button.primary:hover{background:#06423a}.result{border-top:4px solid #6c868d}.result[data-state=surplus]{border-top-color:var(--teal)}.result[data-state=gap]{border-top-color:var(--red)}.readout{margin:7px 0 13px;padding:12px 14px;background:#edf3f3;border-radius:9px}.result[data-state=gap] .readout{background:var(--red-bg)}.result[data-state=surplus] .readout{background:#e2f3eb}.readout h3{margin-top:3px}.large{font:700 clamp(1.45rem,2.6vw,2.4rem)/1.12 var(--serif);font-variant-numeric:tabular-nums}.data{width:100%;border-collapse:collapse;text-align:left;font-size:.91rem}.data th,.data td{padding:7px;border-bottom:1px solid var(--line);vertical-align:top}.data th{font-weight:650}.data thead th{color:var(--muted);font-size:.81rem}.data .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.data tr:last-child th,.data tr:last-child td{border-bottom:0}.result .data tr:last-child{background:#edf3f3}.answer{border-top:1px solid var(--line);margin-top:10px;padding-top:11px}.answer strong{display:block}.boundary{border-left:4px solid var(--teal);padding:8px 0 8px 12px;margin-top:14px}.facts{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:20px}.facts .data [scope=row]{width:48%}.footer-content{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding-block:16px}.footer-content p{margin:0}[hidden]{display:none!important}
+@media(max-width:760px){.hero .wrap,.layout,.facts{grid-template-columns:1fr;gap:14px}.wrap{width:calc(100% - 30px)}.hero .wrap{padding-block:28px}.card{padding:15px}}@media print{.nav,footer,.controls{display:none}.hero{background:white;color:black}.hero p:not(.eyebrow),.hero .eyebrow{color:#222}.hero-note{background:white}.hero-note strong{color:black}.layout,.facts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to payment-date test</a>
+<header class="nav"><div class="wrap"><b>DMX Deal Review</b><nav aria-label="Case navigation"><a href="./deals-portfolio.html">Portfolio</a><a href="./dmx-ipo-liquidity.html#gates">Liquidity brief</a><a href="#filed">Filed inputs</a></nav></div></header>
+<main id="main" tabindex="-1">
+<div class="hero"><div class="wrap"><div><p class="eyebrow">Treasury worksheet · 18 Dec 2026</p><h1>Would funds be available by the payment date?</h1><p>Start from 30 September reported balances. Set hypothetical debt maturities, deposit eligibility and an operating cash floor. See the funding gap and the minimum deposits you would need to verify.</p></div><aside class="hero-note"><p class="eyebrow">Unchanged decision</p><p><strong>Keep the 13 July valuation frozen.</strong> This is a scenario test, not a debt schedule, revaluation or assertion that any bank settled on a given date.</p></aside></div></div>
+<section class="section" aria-labelledby="test-title"><div class="wrap">
+<p class="eyebrow">Signed inputs × synthetic timing</p><h2 id="test-title">Payment-date test</h2><p class="section-desc muted">The horizon is measured from the September balance-sheet date. Its calendar date labels the scenario; it does not predict or change any maturity. The two example sets below are invented.</p>
+<noscript><section class="card" aria-label="Worked example"><h3>Static example (VND bn)</h3><p>With 50% debt due, 35% of time deposits eligible and a 2,000bn operating cash floor: 5,359.013 + 7,833.267 − 10,861.223 − 2,000.000 = <strong>331.058bn modeled headroom</strong>, using unrounded values. Required eligible deposits: 7,502.210bn, or 33.53% rounded up. This is a synthetic example, not evidence of funding. Enable JavaScript to change assumptions.</p></section></noscript>
+<div class="layout" id="calculator" hidden>
+<form class="card controls" id="scenario-form" novalidate><p class="eyebrow">01 · Scenario inputs</p><h3>Set a synthetic payment case</h3><p class="fine muted">Enter percentages as numbers without a % sign. Amounts are in VND billion. Nothing is saved or sent.</p>
+<div class="preset" aria-label="Synthetic example inputs"><button id="case-example" type="button">Worked example</button><button id="case-stress" type="button">Deposit-delay stress</button></div>
+<div class="field"><label for="horizon">Payment horizon from 30 Sep 2026</label><select id="horizon" aria-describedby="horizon-error"><option value="30" selected>30 calendar days · 30 Oct</option><option value="60">60 calendar days · 29 Nov</option><option value="90">90 calendar days · 29 Dec</option></select><p class="error" id="horizon-error" hidden></p></div>
+<div class="field"><label for="due">Short-term borrowings due by then (%)</label><input id="due" type="text" inputmode="decimal" value="50" autocomplete="off" spellcheck="false" aria-describedby="due-help due-error"><p class="fine muted" id="due-help">Hypothetical maturities, 0 to 100, up to two decimals.</p><p class="error" id="due-error" hidden></p></div>
+<div class="field"><label for="eligible">Time deposits available by then (%)</label><input id="eligible" type="text" inputmode="decimal" value="35" autocomplete="off" spellcheck="false" aria-describedby="eligible-help eligible-error"><p class="fine muted" id="eligible-help">After maturity, pledges and access checks, 0 to 100.</p><p class="error" id="eligible-error" hidden></p></div>
+<div class="field"><label for="reserve">Minimum operating cash (VND bn)</label><input id="reserve" type="text" inputmode="decimal" value="2000" autocomplete="off" spellcheck="false" aria-describedby="reserve-help reserve-error"><p class="fine muted" id="reserve-help">Hypothetical cash floor, 0 to 100000, up to three decimals.</p><p class="error" id="reserve-error" hidden></p></div>
+<button class="primary" type="submit">Run scenario</button></form>
+<section class="card result" id="result" aria-labelledby="result-title" data-state="pending"><p class="eyebrow">02 · Modeled outcome</p><div class="readout" role="status" aria-atomic="true"><h3 id="result-title">No result yet</h3><p class="large" id="headroom" hidden></p><p class="fine" id="result-description">Enter the hypothetical inputs and run the scenario.</p></div>
+<div id="result-body" hidden><table class="data"><thead><tr><th scope="col">Cash and obligations by selected horizon</th><th scope="col" class="num">VND bn</th></tr></thead><tbody><tr><th scope="row">Reported cash and equivalents</th><td class="num" id="out-cash"></td></tr><tr><th scope="row">+ Eligible time deposits</th><td class="num" id="out-eligible"></td></tr><tr><th scope="row">− Modeled debt maturities</th><td class="num" id="out-due"></td></tr><tr><th scope="row">− Operating cash floor</th><td class="num" id="out-reserve"></td></tr><tr><th scope="row">= Headroom after modeled obligations</th><td class="num" id="out-net"></td></tr></tbody></table>
+<div class="answer"><p><strong>Minimum time deposits to confirm</strong><span id="threshold"></span></p><p class="fine muted" id="next-check"></p></div></div>
+<p class="boundary fine muted"><strong>Excluded:</strong> new cash receipts, new debt, unidentified payments and all non-deposit investments. Treating reported cash as available is a simplifying assumption. Neither quarter-end balances nor this calculation prove payment-date access.</p></section>
+</div></div></section>
+<section class="section" id="filed" aria-labelledby="filed-title"><div class="wrap"><p class="eyebrow">Source and limits</p><h2 id="filed-title">Read-only inputs at 30 September 2026</h2><div class="facts"><div class="card"><table class="data"><thead><tr><th scope="col">Filed amount</th><th scope="col" class="num">VND bn</th><th scope="col">Trace</th></tr></thead><tbody>
+<tr><th scope="row">Cash and equivalents · code 110</th><td class="num">5,359.013</td><td><a href="https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=5">Filed balance sheet, p. 5</a> · <a href="./dmx-workbook.html?sheet=Cash%20and%20Debt&amp;cell=C9">Excel C9</a></td></tr>
+<tr><th scope="row">Short-term time deposits only</th><td class="num">22,380.764</td><td><a href="https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=25">Note 5, p. 25</a> · <a href="./dmx-workbook.html?sheet=Cash%20and%20Debt&amp;cell=C12">Excel C12</a></td></tr>
+<tr><th scope="row">Short-term borrowings · code 321</th><td class="num">21,722.446</td><td><a href="https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=7">Filed balance sheet, p. 7</a> · <a href="./dmx-workbook.html?sheet=Cash%20and%20Debt&amp;cell=C10">Excel C10</a></td></tr>
+</tbody></table><p class="fine muted" style="margin-top:8px">PDF viewer pages shown. Calculation uses filed VND amounts, not rounded presentation values.</p></div><aside class="card"><h3>Do not count the IPO twice</h3><p class="fine">Do not add frozen June escrow or September issue cash to reported balances. Do not subtract the subsequently disclosed bank repayments again. Without the underlying due dates and lender records, the September liquidity test and the IPO settlement reconciliation are separate questions.</p><p class="fine"><a href="./dmx-ipo-liquidity.html#timeline">Trace the dated IPO records</a></p></aside></div></div></section>
+</main>
+<footer><div class="wrap footer-content"><p>Independent work sample. No issuer affiliation, audit assurance or investment recommendation.</p><a href="./dmx-ipo-liquidity.html#evidence">DMX evidence register</a></div></footer>
+<script id="treasury-model">
+'use strict';
+const DMXTreasury = (() => {
+  const FILED = Object.freeze({cash:5359013211593n,deposits:22380763555101n,debt:21722445840700n});
+  const HORIZONS = Object.freeze({'30':'30 October 2026','60':'29 November 2026','90':'29 December 2026'});
+  const RATE = 10000n;
+  const ceil = (value,denominator) => (value+denominator-1n)/denominator;
+  const limitedDecimal = (raw, places, limit) => {
+    if(typeof raw !== 'string') return null;
+    const value=raw.trim();
+    const match=value.length<=12&&value.match(new RegExp(`^(\\d{1,6})(?:\\.(\\d{1,${places}}))?$`));
+    if(!match) return null;
+    const scaled=BigInt(match[1]+(match[2]||'').padEnd(places,'0'));
+    return scaled<=limit?scaled:null;
+  };
+  const parse = fields => {
+    const errors={};
+    const horizon=Object.hasOwn(HORIZONS,fields.horizon)?HORIZONS[fields.horizon]:null;
+    const due=limitedDecimal(fields.due,2,RATE), eligible=limitedDecimal(fields.eligible,2,RATE);
+    const floorMillions=limitedDecimal(fields.reserve,3,100000000n);
+    if(horizon===null)errors.horizon='Choose one of the listed payment horizons.';
+    if(due===null)errors.due='Enter 0 to 100 with no more than two decimal places.';
+    if(eligible===null)errors.eligible='Enter 0 to 100 with no more than two decimal places.';
+    if(floorMillions===null)errors.reserve='Enter 0 to 100000 with no more than three decimal places.';
+    if(Object.keys(errors).length) return {errors};
+    return {terms:{horizon,due,eligible,floor:floorMillions*1000000n}};
+  };
+  const evaluate = ({horizon,due,eligible,floor}) => {
+    // Floor eligible inflow and ceil debt due at the whole-VND boundary only.
+    const cash=FILED.cash, deposits=FILED.deposits*eligible/RATE, maturities=ceil(FILED.debt*due,RATE);
+    const need=maturities+floor-cash;
+    const minimum=need>0n?need:0n;
+    return {horizon,cash,deposits,maturities,floor,headroom:deposits-need,minimum,
+      minimumBps:ceil(minimum*RATE,FILED.deposits),possible:minimum<=FILED.deposits};
+  };
+  return Object.freeze({FILED,parse,evaluate});
+})();
+</script>
+<script id="treasury-ui">
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const keys=['horizon','due','eligible','reserve'];
+  const number=new Intl.NumberFormat('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+  const percent=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const absolute=v=>v<0n?-v:v;
+  const fmt=v=>v!==0n&&absolute(v)<500000n?(v<0n?'−':'')+'<0.001':number.format(Number(v)/1e9);
+  const result=$('result'), fields=Object.fromEntries(keys.map(key=>[key,$(key)]));
+  if(!result||keys.some(key=>!fields[key]))return;
+  const resetErrors=()=>keys.forEach(key=>{fields[key].removeAttribute('aria-invalid');$(key+'-error').hidden=true;});
+  const clearResult=(title,message,state)=>{
+    result.dataset.state=state;$('headroom').hidden=true;$('result-body').hidden=true;
+    $('result-title').textContent=title;$('result-description').textContent=message;
+  };
+  const run=()=>{
+    resetErrors();
+    const parsed=DMXTreasury.parse(Object.fromEntries(keys.map(key=>[key,fields[key].value])));
+    if(parsed.errors){
+      clearResult('Scenario not run','Correct the highlighted fields. Blank and invalid values are not treated as zero.','pending');
+      for(const [key,message] of Object.entries(parsed.errors)){
+        fields[key].setAttribute('aria-invalid','true');$(key+'-error').textContent=message;$(key+'-error').hidden=false;
+      }
+      fields[Object.keys(parsed.errors)[0]].focus();return;
+    }
+    const data=DMXTreasury.evaluate(parsed.terms), value=data.headroom;
+    result.dataset.state=value<0n?'gap':value>0n?'surplus':'break-even';
+    $('result-title').textContent=value<0n?'Modeled funding gap':value>0n?'Modeled headroom':'Exact modeled break-even';
+    $('headroom').textContent=fmt(absolute(value))+' VND bn';$('headroom').hidden=false;
+    $('result-description').textContent='Hypothetical payment horizon: '+data.horizon+'. This does not clear the diligence hold.';
+    for(const [id,amount] of [['out-cash',data.cash],['out-eligible',data.deposits],['out-due',data.maturities],['out-reserve',data.floor],['out-net',value]])$(id).textContent=fmt(amount);
+    $('threshold').textContent=fmt(data.minimum)+' VND bn · '+percent.format(Number(data.minimumBps)/100)+'% of filed time deposits (rate rounded up).';
+    $('next-check').textContent=!data.possible?'Even 100% deposit eligibility would not cover this scenario. Review the projected obligation and alternative funding; do not credit the excluded assets without evidence.':data.minimum===0n?'Under these assumptions, this scenario does not require time deposits. Verify actual available cash and payment dates anyway.':'Confirm this amount with bank maturity schedules, pledge releases and value dates; confirm modeled debt against lender schedules.';
+    $('result-body').hidden=false;
+  };
+  const dirty=()=>{resetErrors();clearResult('Inputs changed','Run the scenario to show a result based on the current inputs.','pending');};
+  keys.forEach(key=>fields[key].addEventListener(key==='horizon'?'change':'input',dirty));
+  $('scenario-form').addEventListener('submit',e=>{e.preventDefault();run();});
+  const preset=(due,eligible,reserve)=>{Object.entries({horizon:'30',due,eligible,reserve}).forEach(([key,value])=>fields[key].value=value);run();};
+  $('case-example').addEventListener('click',()=>preset('50','35','2000'));
+  $('case-stress').addEventListener('click',()=>preset('50','20','2000'));
+  $('calculator').hidden=false;run();
+})();
+</script>
+</body>
+</html>

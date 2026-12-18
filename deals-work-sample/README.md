@@ -6,9 +6,11 @@
 
 The draft HTML pages are standalone and do not require a build. From the checked-out draft branch, open `deals-work-sample/web/deals-portfolio.html` in a browser; the GitHub file view shows source, not the runnable pages. In the DMX brief, switch the June balance basis, then follow the highlighted worksheet cells into the companion viewer. The viewer shows saved values and formulas; it does not edit or recalculate the workbook. Open the XLSX in Excel to change assumptions.
 
-From the repository root, `node deals-work-sample/web/check-liquidity.cjs` checks both scope calculations, evidence sorting and all seven worksheet links against the viewer’s embedded data. It needs no packages and does not replace visual browser QA.
+From the repository root, `node deals-work-sample/web/check-liquidity.mjs` checks both scope calculations, evidence sorting and all seven worksheet links against the viewer’s embedded data. It needs no packages and does not replace visual browser QA.
 
 Run `python3 deals-work-sample/web/check-workbook-viewer.py --self-test` to compare the viewer’s embedded cells and formulas with the source XLSX and verify that stale or altered fixture data fails the offline check.
+
+The [payment-date test](web/dmx-treasury-stress.html) uses read-only September cash, time deposits and borrowings with synthetic assumptions for maturities, deposit eligibility and an operating cash floor. It shows scenario headroom and the minimum deposit amount to verify; no result changes the July valuation. Run `node deals-work-sample/web/check-treasury-stress.mjs` to check filed input parity and scenario logic offline.
 
 > The [public workbook viewer](https://susayold.github.io/mwg-dmx-ipo-valuation/public/downloads/deals-work-sample/dmx-post-ipo.html) is an earlier published snapshot. The draft viewer and editable workbook above include the verified Note 5 source correction.
 

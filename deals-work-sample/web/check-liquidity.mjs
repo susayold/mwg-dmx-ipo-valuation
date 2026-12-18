@@ -1,8 +1,10 @@
-const fs = require('node:fs');
-const vm = require('node:vm');
-const assert = require('node:assert/strict');
-const path = require('node:path');
-const file = process.argv[2] || path.join(__dirname,'dmx-ipo-liquidity.html');
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import zlib from 'node:zlib';
+const file = process.argv[2] || fileURLToPath(new URL('./dmx-ipo-liquidity.html', import.meta.url));
 if (!file) throw Error('Pass the assembled dmx-ipo-liquidity.html path as arg 1.');
 const source=fs.readFileSync(file,'utf8');
 const scripts=[...source.matchAll(/<script>([\s\S]*?)<\/script>/g)];
@@ -49,7 +51,6 @@ assert.equal(sortAs('topic',0),'1,2,3,4,5,6');
 assert.equal(val('sort-status'),'Evidence sorted: by topic.');
 console.log('Checks passed: source structure, static values, both selected comparison bases, status, and all three sort modes. No browser layout test in this script.');
 
-const zlib = require('node:zlib');
 const viewer=fs.readFileSync(path.join(path.dirname(file),'dmx-workbook.html'),'utf8');
 const packet=viewer.match(/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/);
 assert.ok(packet,'Workbook viewer carries an embedded local dataset');
