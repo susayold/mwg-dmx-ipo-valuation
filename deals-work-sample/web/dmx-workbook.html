@@ -62,6 +62,25 @@ byId('copy-reference').addEventListener('click',async()=>{
  catch{if(stamp===citedRevision){input.focus();input.select();status.textContent='Could not access the clipboard. The reference is selected for manual copy.';}}
 });
 function choose(td,focus=false,move=false){if(!td)return;sel?.classList.remove('selected');sel=td;td.classList.add('selected');byId('address').textContent=td.dataset.addr;byId('formula').textContent=td.dataset.formula||td.dataset.val||'(blank)';setCellReference(td.dataset.addr);if(move)td.scrollIntoView({block:'nearest',inline:'nearest'});if(focus)td.focus({preventScroll:true});}
+// The evidence packet stores native register destinations in column G, not as hyperlink metadata.
+const registerOrigins=new Set([
+ 'https://cdnv2-tmdt.dmx.vn','https://www.dmx.vn','https://github.com','https://investors.jbhifi.com.au',
+ 'https://www.currysplc.com','https://www.sec.gov','https://weblink.set.or.th','https://www.senheng.com',
+ 'https://fpt.com','https://digiworld.com.vn','https://www.ceconomy.de','https://www.erajaya.com',
+]);
+function sourceRegisterLink(sheet,addr,val,row){
+ if(sheet!=='Sources'||val!=='Open source')return null;
+ const match=/^E(59|[67][0-9]|80)$/.exec(addr);
+ if(!match)return null;
+ const number=match[1],raw=row.find(cell=>cell[0]==='G'+number)?.[1];
+ if(typeof raw!=='string'||!raw.startsWith('https://')||/[\s\\]/.test(raw))return null;
+ try{
+  const url=new URL(raw);
+  if(!registerOrigins.has(url.origin)||url.username||url.password)return null;
+  if(raw.includes('#')&&(!/\.pdf$/i.test(url.pathname)||!/^#page=[1-9][0-9]*$/.test(url.hash)))return null;
+  return {href:url.href,document:row.find(cell=>cell[0]==='D'+number)?.[1]};
+ }catch{return null;}
+}
 function tab(i){const sheet=data.sheets[i];currentSheet=sheet.name;setCellReference('');grid.replaceChildren();grid.scrollTop=0;grid.scrollLeft=0;byId('active').textContent=sheet.name+' · '+(i+1)+' / '+data.sheets.length;byId('address').textContent='Cell';byId('formula').textContent='Select any cell to inspect it.';sel=null;cells=[];find.value='';matches=[];idx=-1;byId('matches').textContent='';
 Array.from(tabs.children).forEach((b,n)=>{b.setAttribute('aria-selected',String(n===i));b.tabIndex=n===i?0:-1;});
 const table=document.createElement('table'), colgroup=document.createElement('colgroup'), corner=document.createElement('col');corner.style.width='49px';colgroup.append(corner);
@@ -71,7 +90,9 @@ const body=table.createTBody();sheet.rows.forEach(row=>{const tr=body.insertRow(
 if(row[2])tr.style.height=row[2]+'px';
 row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,link]=cell;td.dataset.addr=addr;td.dataset.val=val;td.dataset.formula=f;td.textContent=val;td.tabIndex=0;
  if(grid.dataset.book==='treasury'&&!val&&!f){td.classList.add('empty');td.tabIndex=-1;}
- if(link&&grid.dataset.book==='treasury'&&link.startsWith('https://cdnv2-tmdt.dmx.vn/')){const a=document.createElement('a');a.href=link;a.textContent=val;a.target='_blank';a.rel='noopener noreferrer';td.replaceChildren(a);}
+ const source=grid.dataset.book==='evidence'?sourceRegisterLink(sheet.name,addr,val,row[1]):null;
+ const href=source?.href??(link&&grid.dataset.book==='treasury'&&link.startsWith('https://cdnv2-tmdt.dmx.vn/')?link:null);
+ if(href){const a=document.createElement('a');a.href=href;a.textContent=val;a.target='_blank';a.rel='noopener noreferrer';if(source?.document)a.setAttribute('aria-label',val+': '+source.document);td.replaceChildren(a);}
  if(wide>1)td.colSpan=wide;if(tall>1)td.rowSpan=tall;
  if(sty){if(sty[0])td.style.backgroundColor=sty[0];if(sty[1])td.style.color=sty[1];if(sty[2])td.style.fontWeight='700';if(sty[3])td.style.fontStyle='italic';if(sty[4])td.style.textAlign=sty[4];if(sty[5])td.style.fontSize=sty[5]+'pt';if(sty[6])td.style.borderTop='1px solid '+sty[6];if(sty[7])td.style.borderBottom='1px solid '+sty[7];}
  cells.push(td);});});grid.append(table);

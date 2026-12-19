@@ -12,6 +12,7 @@ import {resolve} from 'node:path';
 import {setImmediate} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
+import {gzipSync,gunzipSync} from 'node:zlib';
 import vm from 'node:vm';
 
 const {values:options}=parseArgs({options:{
@@ -164,6 +165,25 @@ async function verify(html){
   asFiled.clickCell('C9');
   expectCell(asFiled,{file:evidenceFile,sheet:'Cash and Debt',cell:'C9',value:'5,359.013',
     formula:"='Sources'!C19/1000000000",path:'./dmx-workbook.html?sheet=Cash%20and%20Debt&cell=C9'});
+  asFiled.tab(5);
+  await asFiled.loaded('Sources · 6 / 7');
+  for(let row=59;row<=80;row++){
+    const link=asFiled.cell('E'+row).children[0];
+    const stored=asFiled.cell('G'+row).dataset.val;
+    assert.equal(link?.tag,'a','Filing source register link E'+row+' must be actionable');
+    assert.equal(link.href,new URL(stored).href,'Filing source register target E'+row);
+    assert.equal(link.target,'_blank','Filing source register should open separately');
+    assert.equal(link.rel,'noopener noreferrer','Filing source register external link isolation');
+    assert.equal(link.attrs['aria-label'],'Open source: '+asFiled.cell('D'+row).dataset.val,
+      'Filing source register link should name the document');
+  }
+  assert.equal(asFiled.cell('E8').children.length,0,'Unit label must not become a link');
+  assert.match(asFiled.cell('E60').children[0].href,/4dfa46ec924cbb67faaf0176b3470c8b\.pdf#page=3$/);
+  assert.match(asFiled.cell('E65').children[0].href,/82b2fe1d541c25fd1fa2e939988dc70f\.pdf#page=10$/);
+  assert.match(asFiled.cell('E68').children[0].href,/82b2fe1d541c25fd1fa2e939988dc70f\.pdf#page=25$/);
+  asFiled.clickCell('E65');
+  expectCell(asFiled,{file:evidenceFile,sheet:'Sources',cell:'E65',value:'Open source',
+    path:'./dmx-workbook.html?sheet=Sources&cell=E65'});
   asFiled.switchBook('treasury');
   noSelection(asFiled);
   await asFiled.loaded('Treasury Stress · 1 / 2');
@@ -219,18 +239,47 @@ async function verify(html){
 }
 
 await verify(viewer);
+async function verifyUnsafeFilingLinksStayInert(){
+  const packet=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const evidence=viewer.match(packet)?.[1];
+  assert.ok(evidence,'Evidence packet missing');
+  const invalid=[
+    'https://example.invalid/foreign.pdf#page=10',
+    'https://cdnv2-tmdt.dmx.vn.example.invalid/foreign.pdf#page=10',
+    'https://viewer@cdnv2-tmdt.dmx.vn/foreign.pdf#page=10',
+    'http://cdnv2-tmdt.dmx.vn/foreign.pdf#page=10',
+    'https://cdnv2-tmdt.dmx.vn/filing.pdf#page=0',
+    'https://www.dmx.vn/news/#page=10',
+    'https://cdnv2-tmdt.dmx.vn/filing.pdf#page=10&other=1',
+    'javascript:alert(1)',
+    '',
+  ];
+  const url=new URL('?sheet=Sources&cell=E65',entry);
+  for(const raw of invalid){
+    const payload=JSON.parse(gunzipSync(Buffer.from(evidence,'base64')).toString('utf8'));
+    payload.sheets.find(sheet=>sheet.name==='Sources').rows
+      .find(row=>row[0]===65)[1].find(cell=>cell[0]==='G65')[1]=raw;
+    const modified=viewer.replace(evidence,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const ui=openInlineViewer(modified,url);
+    await ui.loaded('Sources · 6 / 7');
+    assert.equal(ui.cell('E65').children.length,0,'Out-of-scope source must stay inert: '+raw);
+    assert.equal(ui.cell('E65').dataset.val,'Open source','Stored display unchanged');
+  }
+}
 const probes=[
+  ['inert filing links', "sourceRegisterLink(sheet.name,addr,val,row[1])", "null", /must be actionable/],
   ['lost workbook in reopen link',"(treasury?'book=treasury&':'')","''",/Reopen URL/],
   ['stale citation on switch',"currentSheet='';setCellReference('');","currentSheet='';",/Stale cell reference/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
 ];
 if(options['self-test']){
+  await verifyUnsafeFilingLinksStayInert();
   for(const [label,before,after,error] of probes){
     const mutant=viewer.replace(before,after);
     assert.notEqual(mutant,viewer,'Mutation not applied: '+label);
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: document entry links, both exact XLSX downloads, switching/reopen/clipboard and saved scenario isolation'
-  +(options['self-test']?' (3 negative controls).':'.'));
+console.log('PASS: document entry links, both exact XLSX downloads, switching/reopen/clipboard, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (4 regression probes and 9 rejected source URLs).':'.'));
