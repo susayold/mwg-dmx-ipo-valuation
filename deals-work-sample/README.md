@@ -4,7 +4,7 @@
 
 [**Filing workpaper XLSX**](DMX_Post_IPO_Workpaper.xlsx) · [**Editable treasury XLSX**](DMX_Treasury_Stress.xlsx) · [**Read the deal lead memo**](DMX_POST_IPO_DESK_REVIEW.md) · [Issuer cash-flow statement](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10)
 
-**Review on GitHub (no setup).** From 30 June to 30 September 2026, comparing the same balance-sheet lines (cash and equivalents plus short-term investments) shows a **VND 6,774.043bn increase**. Reconstructing the issuer headline comparison instead shows a **VND 6,541.037bn fall** because the June headline includes restricted IPO escrow. Neither comparison proves cash available for debt. [See the dated evidence and limits in the deal memo](DMX_POST_IPO_DESK_REVIEW.md#1-separate-the-plan-accounting-cutoff-and-use-of-proceeds).
+**Review on GitHub (no setup).** From 30 June to 30 September 2026, comparing the same balance-sheet lines (cash and equivalents plus short-term investments) shows a **VND 6,774.043bn increase**. Reconstructing the issuer headline comparison instead shows a **VND 6,541.037bn fall** because the June headline includes restricted IPO escrow. Neither comparison proves cash available for debt. [See the dated evidence and limits in the deal memo](DMX_POST_IPO_DESK_REVIEW.md#1-separate-the-plan-accounting-cutoff-and-use-of-proceeds). For valuation, [see why the peer median is withheld](DMX_POST_IPO_DESK_REVIEW.md#peer-screen-why-the-trading-median-is-withheld).
 
 **Local browser preview only:** [Deals portfolio](web/deals-portfolio.html) · [Interactive liquidity brief](web/dmx-ipo-liquidity.html) · [Read-only workbook viewer](web/dmx-workbook.html)
 
