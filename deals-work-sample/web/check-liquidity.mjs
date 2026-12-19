@@ -56,7 +56,9 @@ const packet=viewer.match(/<script id="data" type="application\/octet-stream">([
 assert.ok(packet,'Workbook viewer carries an embedded local dataset');
 const embedded=JSON.parse(zlib.gunzipSync(Buffer.from(packet[1].trim(),'base64')));
 const deepLinks=[...source.matchAll(/href="(\.\/dmx-workbook\.html\?[^"]+)"/g)].map(x=>new URL(x[1].replaceAll('&amp;','&'),'https://draft.invalid/case/'));
-assert.equal(deepLinks.length,7,'Seven exact cells in walkthrough');
+const workbookSection=source.split('<section id="workbook">')[1]?.split('</section>')[0]??'';
+const workbookLinks=[...workbookSection.matchAll(/href="\.\/dmx-workbook\.html\?[^"]+"/g)];
+assert.equal(workbookLinks.length,7,'Seven exact cells in the dedicated walkthrough');
 const verified=deepLinks.map(link=>{
  const name=link.searchParams.get('sheet');
  const addr=link.searchParams.get('cell');

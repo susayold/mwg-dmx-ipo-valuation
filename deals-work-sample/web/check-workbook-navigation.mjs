@@ -16,13 +16,14 @@ import {gzipSync,gunzipSync} from 'node:zlib';
 import vm from 'node:vm';
 
 const {values:options}=parseArgs({options:{
-  case:{type:'string'}, viewer:{type:'string'}, stress:{type:'string'}, 'self-test':{type:'boolean'},
+  case:{type:'string'}, viewer:{type:'string'}, brief:{type:'string'}, stress:{type:'string'}, 'self-test':{type:'boolean'},
 }});
 const base=options.case ? resolve(options.case) : fileURLToPath(new URL('../',import.meta.url));
 const web=file=>resolve(base,'web',file);
 const read=file=>readFileSync(file,'utf8');
 const viewer=read(options.viewer ?? web('dmx-workbook.html'));
-const brief=read(web('dmx-ipo-liquidity.html'));
+const brief=read(options.brief ?? web('dmx-ipo-liquidity.html'));
+const portfolio=read(web('deals-portfolio.html'));
 const stress=read(options.stress ?? web('dmx-treasury-stress.html'));
 
 const entry=new URL('https://case.invalid/portfolio-checkout/deals-work-sample/web/dmx-workbook.html');
@@ -145,8 +146,34 @@ for(const link of exampleLinks){
   assert.ok(Object.hasOwn(savedTreasury,link.searchParams.get('cell')),'Expected saved headroom or threshold formula');
 }
 
+const signedHandoffs=[
+  {kind:'operating',page:'10',task:'cash-conversion-review',sheet:'Cash Conversion',cell:'C24',
+    label:'Cash Conversion · 4 / 7',value:'1,465.063',formula:'=C16+C21+SUM(C22:C23)'},
+  {kind:'financing',page:'11',task:'financing-review',sheet:'IPO Bridge',cell:'C21',
+    label:'IPO Bridge · 2 / 7',value:'13,161.875',formula:formulaDatedIssue},
+];
+async function verifySignedHandoffs(html){
+  assert.ok(hrefs(portfolio).includes('./dmx-ipo-liquidity.html#evidence'),'Portfolio evidence entry');
+  const gates=brief.split('<section id="gates">')[1]?.split('</section>')[0]??'';
+  const register=brief.split('<section id="evidence">')[1]?.split('</section>')[0]??'';
+  for(const proof of signedHandoffs){
+    const chain=register.split('<p data-proof="'+proof.kind+'">')[1]?.split('</p>')[0]??'';
+    const basePDF='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf';
+    const path='./dmx-workbook.html?sheet='+encodeURIComponent(proof.sheet)+'&cell='+proof.cell;
+    assert.deepEqual(hrefs(chain),[basePDF+'#page='+proof.page,path,'#'+proof.task],
+      'Signed source → exact cell → reviewer action for '+proof.kind);
+    assert.ok(chain.includes('target="_blank" rel="noopener noreferrer"'),'Keep proof trail open when PDF is followed');
+    assert.ok(gates.includes('id="'+proof.task+'"'),'Reviewer action must land in the decision gates');
+    const [direct]=documentLinks(chain,'dmx-ipo-liquidity.html');
+    const ui=openInlineViewer(html,direct);
+    await ui.loaded(proof.label);
+    expectCell(ui,{file:evidenceFile,sheet:proof.sheet,cell:proof.cell,value:proof.value,formula:proof.formula,path});
+  }
+}
+
 async function verify(html){
   verifyPublicDownloadTargets(html);
+  await verifySignedHandoffs(html);
   const asFiled=openInlineViewer(html,filingLink);
   await asFiled.loaded('IPO Bridge · 2 / 7');
   expectCell(asFiled,{file:evidenceFile,sheet:'IPO Bridge',cell:'C21',value:'13,161.875',
@@ -281,5 +308,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: document entry links, both exact XLSX downloads, switching/reopen/clipboard, 22 filing source links and saved scenario isolation'
+console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads, switching/reopen/clipboard, 22 filing source links and saved scenario isolation'
   +(options['self-test']?' (4 regression probes and 9 rejected source URLs).':'.'));
