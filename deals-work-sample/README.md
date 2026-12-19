@@ -8,7 +8,7 @@
 
 **Local browser preview only:** [Deals portfolio](web/deals-portfolio.html) · [Interactive liquidity brief](web/dmx-ipo-liquidity.html) · [Read-only workbook viewer](web/dmx-workbook.html)
 
-The draft HTML pages are standalone and do not require a build. From the checked-out draft branch, open `deals-work-sample/web/deals-portfolio.html` in a browser; the GitHub file view shows source, not the runnable pages. In the DMX brief, switch the June balance basis, then follow the highlighted worksheet cells into the filing-workpaper viewer. The viewer shows saved values and formulas. It does not edit or recalculate the workbook.
+[Download the current draft branch ZIP](https://codeload.github.com/susayold/mwg-dmx-ipo-valuation/zip/refs/heads/portfolio/dmx-post-ipo-review) and extract it. In the extracted repository, open `deals-work-sample/web/deals-portfolio.html` in a desktop browser; no terminal, server or build is needed. Both workbooks are in `deals-work-sample/`: `DMX_Post_IPO_Workpaper.xlsx` and `DMX_Treasury_Stress.xlsx`. The GitHub file view shows source, not the runnable pages. In the DMX brief, switch the June balance basis, then follow the highlighted worksheet cells into the filing-workpaper viewer. The viewer shows saved values and formulas. It does not edit or recalculate the workbook.
 
 The [payment-date test](web/dmx-treasury-stress.html) and [editable treasury workbook](DMX_Treasury_Stress.xlsx) use the same read-only September figures. In Excel, change the four scenario inputs in `Treasury Stress!C9:C12`. Try moving deposit eligibility from 35% to 20% in `C11` to turn modeled headroom of 331.058bn into a modeled gap of 3,026.057bn. Neither scenario changes the July valuation or confirms a payment date.
 
