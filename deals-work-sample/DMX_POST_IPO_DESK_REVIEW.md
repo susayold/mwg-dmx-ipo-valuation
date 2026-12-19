@@ -52,7 +52,7 @@ The [reviewed H1 consolidated Note 6](https://static2.vietstock.vn/vietstock/202
 | Priority | Proposed owner | Evidence needed | Decision gate |
 |---|---|---|---|
 | P1: IPO settlement | Treasury + Financial Reporting | Escrow/bank value dates, settlement statement, issuance invoices and ledger postings. Map the gross proceeds, September line 31 and the October disposition. | Before explaining the cash and timing differences. |
-| P1: Debt and cash availability | Treasury | Opening borrowings, draws, repayment dates, closing balances and post-close activity by facility; investment maturities, pledges and exit terms. | Before adjusting cash-like and debt-like balances. |
+| P1: Debt and cash availability | Treasury | Confirm usable opening cash and the applicable approved minimum operating cash floor. Obtain opening borrowings, draws, repayment dates, closing balances and post-close activity by facility, as well as investment maturities, pledges and exit terms. | Before adjusting cash-like and debt-like balances. |
 | P1: Cash conversion | Controllership + Merchandising | Monthly earnings-to-cash bridge, inventory ageing, post-period sell-through, customer aging and supplier terms. | Before changing the forecast for recurring cash generation. |
 | P2: Revenue comparability | Commercial Finance | Reported-to-like-for-like reconciliation, matched stores, openings, closures and channel mix. | Before using the growth rate in a forecast. |
 
