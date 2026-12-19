@@ -1,0 +1,112 @@
+// Offline check of the source-linked payment-date worksheet. No dependencies.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import zlib from 'node:zlib';
+
+const read = file => fs.readFileSync(new URL(file,import.meta.url),'utf8');
+const page = read('dmx-treasury-stress.html');
+const script = id => page.match(new RegExp(`<script id="${id}">([\\s\\S]*?)<\\/script>`))[1];
+const model=script('treasury-model');
+const m=vm.runInNewContext(model+'\nDMXTreasury;',{}, {timeout:1000});
+const viewer=read('dmx-workbook.html');
+const packet=viewer.match(/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/);
+const book=JSON.parse(zlib.gunzipSync(Buffer.from(packet[1].trim(),'base64')));
+const sheet=name=>book.sheets.find(s=>s.name===name);
+const cell=(name,addr)=>sheet(name).rows.flatMap(([,cells])=>cells).find(([key])=>key===addr);
+for(const [key,addr] of [['cash','C19'],['deposits','C21'],['debt','C26']]){
+  assert.equal(m.FILED[key],BigInt(cell('Sources',addr)[1].replaceAll(',','')),`filed input Sources!${addr}`);
+}
+const shown=[...page.matchAll(/<td class="num">([^<]+)<\/td>/g)].map(([,num])=>num);
+assert.deepEqual(shown,['C9','C12','C10'].map(addr=>cell('Cash and Debt',addr)[1]));
+const links=[...page.matchAll(/href="(\.\/dmx-workbook\.html\?[^"#]+)"/g)]
+  .map(([,local])=>new URL(local.replaceAll('&amp;','&'),'https://draft.invalid/').searchParams);
+const evidence=links.filter(k=>!k.has('book'));
+assert.equal(evidence.length,3);
+assert.ok(evidence.every(k=>cell(k.get('sheet'),k.get('cell'))));
+const companion=links.filter(k=>k.has('book'));
+assert.deepEqual(companion.map(k=>[...k]),['C29','C34'].map(id=>[['book','treasury'],['sheet','Treasury Stress'],['cell',id]]));
+const treasuryPacket=viewer.match(/<script id="treasury-data" type="application\/octet-stream">([^<]+)<\/script>/);
+assert.ok(treasuryPacket,'Treasury mode must contain its exact saved values');
+const treasury=JSON.parse(zlib.gunzipSync(Buffer.from(treasuryPacket[1].trim(),'base64')));
+const exampleSheet=treasury.sheets.find(s=>s.name==='Treasury Stress');
+const exampleCells=exampleSheet.rows.flatMap(([,cells])=>cells);
+assert.ok(exampleCells.find(c=>c[0]==='C29'&&c[2]),'CTA reaches the saved headroom formula');
+assert.deepEqual(exampleCells.find(c=>c[0]==='C34')?.slice(1,3),['33.53%','=IF($C$7="Ready",IF(C33<C31,C32+1,C32)/10000,"")'],'Threshold link reaches the exact saved percentage and formula');
+const comparison=read('dmx-ipo-liquidity.html').match(/<section id="comparison">([\s\S]*?)<\/section>/)?.[1];
+assert.match(comparison??'',/href="\.\/dmx-treasury-stress\.html#test-title"/);
+assert.match(page,/id="test-title"/);
+assert.match(page,/The workbook opens its saved example, not your edits here\./);
+for(const id of [5,7,25])assert.match(page,new RegExp(`82b2fe1d541c25fd1fa2e939988dc70f\\.pdf#page=${id}"`));
+for(const from of ['deals-portfolio.html','dmx-ipo-liquidity.html'])assert.match(read(from),/href="\.\/dmx-treasury-stress\.html"/);
+assert.match(page,/<noscript>[\s\S]*?331\.058bn modeled headroom/);
+assert.match(page,/Keep the 13 July valuation frozen/);
+assert.doesNotMatch(page,/<(?:script|iframe|embed|object)\b[^>]*\b(?:src|data)=/i);
+
+const defaults={horizon:'30',due:'50',eligible:'35',reserve:'2000'};
+const evaluate=override=>{
+  const p=m.parse({...defaults,...override});assert.ok(p.terms,JSON.stringify(p.errors));return m.evaluate(p.terms);
+};
+const example=evaluate();
+assert.equal(example.headroom,331057535528n);
+assert.equal(example.minimum,7502209708757n);
+assert.equal(example.minimumBps,3353n);
+const stress=evaluate({eligible:'20'});
+assert.equal(stress.headroom,-3026056997737n);
+assert.equal(stress.minimum,example.minimum);
+assert.equal(evaluate({eligible:'33.52'}).headroom,-177765088n);
+assert.equal(evaluate({eligible:'33.53'}).headroom,2060311268n);
+assert.equal(evaluate({horizon:'60',due:'0',eligible:'0',reserve:'0'}).headroom,5359013211593n);
+assert.equal(evaluate({horizon:'60',due:'0',eligible:'0',reserve:'6000'}).headroom,-640986788407n);
+const impossible=evaluate({horizon:'90',due:'100',eligible:'100',reserve:'7000'});
+assert.equal(impossible.horizon,'29 December 2026');
+assert.equal(impossible.possible,false);
+assert.equal(impossible.headroom,-982669074006n);
+for(const [key,value] of [['due',''],['eligible',' '],['reserve',''],['reserve','100000.001'],['due','1e2'],['due','50%'],['due','-1'],['due','100.01'],['eligible','2.755'],['reserve','1.0001'],['reserve','2,000'],['horizon','__proto__'],['horizon','29']]){
+  assert.ok(m.parse({...defaults,[key]:value}).errors?.[key],`${key} must reject ${JSON.stringify(value)}`);
+}
+assert.equal(evaluate({due:'0.01',eligible:'0.01',reserve:'0.001'}).maturities,2172244585n);
+assert.equal(evaluate({due:'0.01',eligible:'0.01',reserve:'0.001'}).floor,1000000n);
+// Across regular input slices, each eligible rate increases headroom monotonically;
+// for possible thresholds, one discrete 0.01%-point step less must not cover.
+const rateInput=bps=>(Number(bps)/100).toFixed(2);
+let thresholdChecks=0;
+for(let due=0;due<=100;due+=5)for(let reserve=0;reserve<=8000;reserve+=500){
+  const params={due:String(due),reserve:String(reserve)};
+  const init=evaluate({...params,eligible:'0'});
+  assert.ok(evaluate({...params,eligible:'35'}).headroom>init.headroom);
+  if(init.possible&&init.minimumBps>0){
+    assert.ok(evaluate({...params,eligible:rateInput(init.minimumBps)}).headroom>=0n);
+    assert.ok(evaluate({...params,eligible:rateInput(init.minimumBps-1n)}).headroom<0n);
+    thresholdChecks++;
+  }
+}
+
+// UI smoke: synthetic events, not a replacement for browser keyboard/layout QA.
+const nodes=Object.fromEntries([...page.matchAll(/\bid="([\w-]+)"/g)].map(([,id])=>[id,{
+  hidden:true, dataset:{}, attrs:{}, events:{}, value:defaults[id], textContent:'', focused:false,
+  addEventListener(name,run){this.events[name]=run;},setAttribute(k,v){this.attrs[k]=v;},
+  removeAttribute(k){delete this.attrs[k];},focus(){this.focused=true;},
+}]));
+vm.runInNewContext(model+'\n'+script('treasury-ui'),{document:{getElementById:id=>nodes[id]}},{timeout:1000});
+assert.equal(nodes.calculator.hidden,false);
+assert.equal(nodes.headroom.textContent,'331.058 VND bn');
+assert.equal(nodes.result.dataset.state,'surplus');
+nodes['case-stress'].events.click();
+assert.equal(nodes.result.dataset.state,'gap');
+assert.equal(nodes.headroom.textContent,'3,026.057 VND bn');
+nodes.eligible.value='';nodes.eligible.events.input();
+assert.equal(nodes['result-body'].hidden,true);
+assert.equal(nodes['result-title'].textContent,'Inputs changed');
+const submit=()=>nodes['scenario-form'].events.submit({preventDefault(){}});
+submit();
+assert.equal(nodes.eligible.attrs['aria-invalid'],'true');
+assert.equal(nodes.eligible.focused,true);
+assert.equal(nodes['result-body'].hidden,true);
+nodes.eligible.value='0';nodes.horizon.value='60';submit();
+assert.equal(nodes.eligible.attrs['aria-invalid'],undefined);
+assert.equal(nodes['result-body'].hidden,false);
+assert.match(nodes['result-description'].textContent,/29 November 2026/);
+assert.equal(nodes['out-eligible'].textContent,'0.000');
+assert.equal(nodes['out-net'].textContent,'-7,502.210');
+console.log(`PASS: 3 filed balances and Excel links; ${thresholdChecks} break-even boundary pairs; 13 invalid inputs; UI stale-result, gap and recovery checks.`);
