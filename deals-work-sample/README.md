@@ -10,13 +10,22 @@
 
 The draft HTML pages are standalone and do not require a build. From the checked-out draft branch, open `deals-work-sample/web/deals-portfolio.html` in a browser; the GitHub file view shows source, not the runnable pages. In the DMX brief, switch the June balance basis, then follow the highlighted worksheet cells into the filing-workpaper viewer. The viewer shows saved values and formulas. It does not edit or recalculate the workbook.
 
-From the repository root, `node deals-work-sample/web/check-liquidity.mjs` checks both scope calculations, evidence sorting and all seven worksheet links against the viewer’s embedded data. It needs no packages and does not replace visual browser QA.
-
-Run `python3 deals-work-sample/web/check-workbook-viewer.py --self-test` to compare the viewer’s embedded cells and formulas with the source XLSX and verify that stale or altered fixture data fails the offline check.
-
 The [payment-date test](web/dmx-treasury-stress.html) and [editable treasury workbook](DMX_Treasury_Stress.xlsx) use the same read-only September figures. In Excel, change the four scenario inputs in `Treasury Stress!C9:C12`. Try moving deposit eligibility from 35% to 20% in `C11` to turn modeled headroom of 331.058bn into a modeled gap of 3,026.057bn. Neither scenario changes the July valuation or confirms a payment date.
 
-From the repository root, run `node deals-work-sample/web/check-treasury-stress.mjs && python3 deals-work-sample/web/check-treasury-xlsx.py` to check the browser logic, local download links, workbook checksum, filed inputs and saved opening results. These are offline checks, not an Excel recalculation.
+### Verify locally (optional)
+
+From the repository root, run these read-only checks with Node.js 24 and Python 3. No packages or local server are needed.
+
+```sh
+node deals-work-sample/web/check-liquidity.mjs
+node deals-work-sample/web/check-treasury-stress.mjs
+node deals-work-sample/web/check-workbook-navigation.mjs --self-test
+python3 deals-work-sample/web/check-workbook-viewer.py --self-test
+python3 deals-work-sample/web/check-treasury-viewer.py --self-test
+python3 deals-work-sample/web/check-treasury-xlsx.py
+```
+
+These checks cover liquidity and scenario logic, viewer links and downloads, and saved Excel values and formulas. They do not recalculate Excel or verify browser layout.
 
 > The [public workbook viewer](https://susayold.github.io/mwg-dmx-ipo-valuation/public/downloads/deals-work-sample/dmx-post-ipo.html) is an earlier published snapshot. The draft filing-workpaper viewer and its XLSX include the verified Note 5 source correction.
 
