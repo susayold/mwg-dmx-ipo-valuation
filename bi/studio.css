@@ -14,3 +14,4 @@ main{width:100%;max-width:1640px;margin:auto;padding:28px clamp(16px,2.8vw,42px)
 @media print{body{display:block;background:white}.sidebar,.topbar,.filters,.table-tools,.seg,.slider-field,.number-fields,.primary-button,.secondary-button,.small-button,.workspace-footer,.skip-link{display:none!important}main{padding:0;max-width:none}.page-heading h1{font-size:24px}.panel,.kpi,.insights{box-shadow:none;break-inside:avoid}.table-scroll{max-height:none;overflow:visible}.grid,.kpis{break-inside:avoid}.value-result{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
 [hidden]{display:none!important}
+@media(max-width:760px){.valuation-layout>*{min-width:0;overflow-wrap:anywhere}}
