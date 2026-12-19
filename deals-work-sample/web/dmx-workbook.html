@@ -121,7 +121,15 @@ async function showBook(mode,requested,address){
 tabs.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const b=[...tabs.children],i=b.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?b.length-1:(i+(e.key==='ArrowLeft'?-1:1)+b.length)%b.length;b[n].click();b[n].focus();};
 grid.addEventListener('click',e=>choose(e.target.closest('td')));
 grid.addEventListener('keydown',e=>{if(!e.target.closest('a')&&(e.key==='Enter'||e.key===' ')){const c=e.target.closest('td');if(c){e.preventDefault();choose(c);}}});
-function update(){const v=find.value.trim().toLowerCase();matches=v?cells.filter(c=>(c.dataset.addr+' '+c.dataset.val+' '+c.dataset.formula).toLowerCase().includes(v)):[];idx=-1;byId('matches').textContent=v?matches.length+' match'+(matches.length===1?'':'es'):'';}
+function update(){
+ const v=find.value.trim().toLowerCase();
+ matches=v?cells.filter(c=>(c.dataset.addr+' '+c.dataset.val+' '+c.dataset.formula).toLowerCase().includes(v)):[];
+ // Exact cell addresses take precedence over formula and text mentions.
+ const exact=matches.findIndex(c=>c.dataset.addr.toLowerCase()===v);
+ if(exact>0)matches.unshift(...matches.splice(exact,1));
+ idx=-1;
+ byId('matches').textContent=v?matches.length+' match'+(matches.length===1?'':'es'):'';
+}
 find.addEventListener('input',update);find.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();byId('next').click();}});byId('next').onclick=()=>{if(!matches.length)return;idx=(idx+1)%matches.length;choose(matches[idx],false,true);byId('matches').textContent=(idx+1)+' of '+matches.length;};
 byId('download').onclick=()=>{const raw=atob(byId('book').textContent.trim()),bytes=Uint8Array.from(raw,x=>x.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),a=document.createElement('a');a.href=url;a.download=EVIDENCE_FILE;a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);};
 picker.addEventListener('change',()=>{const mode=picker.value;
