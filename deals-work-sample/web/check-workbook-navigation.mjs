@@ -1,0 +1,236 @@
+#!/usr/bin/env node
+/**
+ * DMX workbook navigation runtime gate (Node 24+, no packages).
+ * From repo root: node deals-work-sample/web/check-workbook-navigation.mjs --self-test
+ * Runs the production inline script and gzip payloads with a minimal desktop DOM.
+ * Not a visual/browser layout, operating-system clipboard, or Excel recalculation test.
+ */
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {setImmediate} from 'node:timers/promises';
+import {fileURLToPath} from 'node:url';
+import {parseArgs} from 'node:util';
+import vm from 'node:vm';
+
+const {values:options}=parseArgs({options:{
+  case:{type:'string'}, viewer:{type:'string'}, stress:{type:'string'}, 'self-test':{type:'boolean'},
+}});
+const base=options.case ? resolve(options.case) : fileURLToPath(new URL('../',import.meta.url));
+const web=file=>resolve(base,'web',file);
+const read=file=>readFileSync(file,'utf8');
+const viewer=read(options.viewer ?? web('dmx-workbook.html'));
+const brief=read(web('dmx-ipo-liquidity.html'));
+const stress=read(options.stress ?? web('dmx-treasury-stress.html'));
+
+const entry=new URL('https://case.invalid/portfolio-checkout/deals-work-sample/web/dmx-workbook.html');
+const evidenceFile='DMX_Post_IPO_Workpaper.xlsx';
+const treasuryFile='DMX_Treasury_Stress.xlsx';
+const evidenceSha='ea406f90cd3ea66e992677d31e41ed041f35e1a1d73875ed3eddb9f4448442a1';
+const treasurySha='e983c8e6d24abd4977343ebe105a9f3943149f98a0cd8ffcc06c2f6f8ec009f9';
+const hash=data=>createHash('sha256').update(data).digest('hex');
+const hrefs=html=>[...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map(m=>m[1].replaceAll('&amp;','&'));
+const cite=(file,sheet,cell)=>"'["+file+"]"+sheet+"'!"+cell;
+const formulaDatedIssue="='Sources'!C13/1000000000";
+const savedTreasury={
+  C29:{value:'331,057,535,528',formula:'=IF($C$7="Ready",C28-SUM(C26:C27),"")'},
+  C34:{value:'33.53%',formula:'=IF($C$7="Ready",IF(C33<C31,C32+1,C32)/10000,"")'},
+};
+
+function openInlineViewer(html,url,clipboard='available'){
+  const body=html.match(/<script>([\s\S]+?)<\/script>/)?.[1];
+  assert.ok(body,'Production inline viewer script missing');
+  const packets=new Map([...html.matchAll(/<script id="([\w-]+)" type="application\/octet-stream">([^<]+)<\/script>/g)]
+    .map(([,id,encoded])=>[id,encoded]));
+  const nodes=new Map(), downloaded=[], blobs=new Map(), copies=[];
+  let release;
+
+  class Element {
+    constructor(tag,text=''){
+      Object.assign(this,{tag,textContent:text,children:[],attrs:{},dataset:{},events:{},style:{}});
+      this.classList={add(){},remove(){}};
+    }
+    setAttribute(k,v){this.attrs[k]=v;}
+    removeAttribute(k){delete this.attrs[k];}
+    append(...children){this.children.push(...children);}
+    replaceChildren(...children){this.children=children;}
+    addEventListener(k,f){this.events[k]=f;}
+    insert(tag){const item=new Element(tag);this.append(item);return item;}
+    createTHead(){return this.insert('thead');}
+    createTBody(){return this.insert('tbody');}
+    insertRow(){return this.insert('tr');}
+    insertCell(){return this.insert('td');}
+    select(){this.selected=true;}
+    focus(){document.activeElement=this;}
+    scrollIntoView(){}
+    click(){
+      if(this.tag==='a')downloaded.push(this);
+      return this.onclick?.();
+    }
+  }
+  const n=id=>{
+    if(!nodes.has(id))nodes.set(id,new Element(id,packets.get(id)));
+    return nodes.get(id);
+  };
+  const document={title:'Filing workpaper',getElementById:n,createElement:tag=>new Element(tag)};
+  const location={href:url.href,search:url.search};
+  const history={replaceState(_state,_title,next){location.href=next.href;location.search=next.search;}};
+  class LocalURL extends URL {
+    static createObjectURL(blob){const id='blob:test-'+blobs.size;blobs.set(id,blob);return id;}
+    static revokeObjectURL(id){blobs.delete(id);}
+  }
+  const navigator=clipboard==='unavailable'?{}:{clipboard:{async writeText(value){
+    if(clipboard==='denied')throw new Error('Clipboard permission denied for test');
+    if(clipboard==='pending')await new Promise(done=>{release=done;});
+    copies.push(value);
+  }}};
+  vm.runInNewContext(body,{document,location,history,navigator,URL:LocalURL,URLSearchParams,
+    atob,Uint8Array,Blob,DecompressionStream,Response,setTimeout(){}},{timeout:2000});
+  const locate=(element,addr)=>element.dataset.addr===addr?element:element.children.map(x=>locate(x,addr)).find(Boolean);
+  function cell(addr){const found=locate(n('grid'),addr);assert.ok(found,'Missing viewer cell '+addr);return found;}
+  async function loaded(label){
+    const stop=Date.now()+3000;
+    while(n('active').textContent!==label&&Date.now()<stop)await setImmediate();
+    assert.equal(n('active').textContent,label,'Viewer rendered wrong sheet');
+  }
+  return {
+    n,cell,loaded,copies,downloaded,blobs,location,resolveClipboard:()=>release(),
+    switchBook(book){const select=n('book-mode');select.value=book;select.events.change();},
+    tab(index){n('tabs').children[index].click();},
+    clickCell(addr){n('grid').events.click({target:{closest:tag=>tag==='td'?cell(addr):null}});},
+    copy(){return n('copy-reference').events.click();},
+  };
+}
+
+function expectCell(ui,{file,sheet,cell,value,formula,path}){
+  assert.equal(ui.n('address').textContent,cell,'Address');
+  assert.equal(ui.cell(cell).dataset.val,value,'Cached value');
+  assert.equal(ui.n('formula').textContent,formula??value,'Native formula or saved value');
+  assert.equal(ui.n('cell-reference-text').value,cite(file,sheet,cell),'Workbook citation');
+  const reopen=ui.n('reopen-cell').attrs.href;
+  assert.equal(reopen,path,'Reopen URL must preserve workbook, sheet and address');
+  return new URL(reopen,ui.location.href);
+}
+function noSelection(ui){
+  assert.equal(ui.n('reference-controls').hidden,true,'Stale cell reference must clear');
+  assert.equal(ui.n('cell-reference-text').value,'','Stale clipboard text must clear');
+  assert.equal(ui.n('reopen-cell').attrs.href,undefined,'Stale reopen href must clear');
+  assert.equal(ui.n('reference-status').textContent,'','Stale clipboard status must clear');
+}
+function verifyPublicDownloadTargets(html){
+  const primary=html.match(/<div id="treasury-mode"[^>]*>[\s\S]*?<a\b[^>]*\bhref="([^"]+)"\s+download>/)?.[1];
+  assert.equal(primary,'../'+treasuryFile,'Treasury primary download target');
+  assert.equal(hash(readFileSync(resolve(base,'web',primary))),treasurySha,'Treasury exact binary');
+  assert.equal(hash(readFileSync(resolve(base,evidenceFile))),evidenceSha,'Filing workpaper exact binary');
+}
+function documentLinks(html,file){
+  const referer=new URL(file,entry);
+  return hrefs(html).filter(h=>h.includes('dmx-workbook.html?')).map(h=>{
+    const url=new URL(h,referer);
+    assert.equal(url.origin,entry.origin,'Workbook link must remain local');
+    assert.equal(url.pathname,entry.pathname,'Case-local workbook viewer path');
+    return url;
+  });
+}
+const filingLink=documentLinks(brief,'dmx-ipo-liquidity.html').find(u=>
+  !u.searchParams.has('book')&&u.searchParams.get('sheet')==='IPO Bridge'&&u.searchParams.get('cell')==='C21');
+assert.ok(filingLink,'Liquidity brief must link the filing reconciliation at IPO Bridge!C21');
+const exampleLinks=documentLinks(stress,'dmx-treasury-stress.html')
+  .filter(u=>u.searchParams.get('book')==='treasury');
+assert.ok(exampleLinks.length>0,'Payment-date worksheet must link a treasury example');
+for(const link of exampleLinks){
+  assert.equal(link.searchParams.get('sheet'),'Treasury Stress','Saved example must stay in treasury');
+  assert.ok(Object.hasOwn(savedTreasury,link.searchParams.get('cell')),'Expected saved headroom or threshold formula');
+}
+
+async function verify(html){
+  verifyPublicDownloadTargets(html);
+  const asFiled=openInlineViewer(html,filingLink);
+  await asFiled.loaded('IPO Bridge · 2 / 7');
+  expectCell(asFiled,{file:evidenceFile,sheet:'IPO Bridge',cell:'C21',value:'13,161.875',
+    formula:formulaDatedIssue,path:'./dmx-workbook.html?sheet=IPO%20Bridge&cell=C21'});
+  await asFiled.copy();
+  assert.deepEqual(asFiled.copies,[cite(evidenceFile,'IPO Bridge','C21')]);
+  assert.equal(asFiled.n('reference-status').textContent,'Reference copied.');
+  asFiled.n('download').click();
+  assert.equal(asFiled.downloaded[0]?.download,evidenceFile,'Evidence download name');
+  const blob=asFiled.blobs.get(asFiled.downloaded[0]?.href);
+  assert.ok(blob,'Evidence XLSX must be served from the actual Blob');
+  assert.equal(hash(Buffer.from(await blob.arrayBuffer())),evidenceSha,'Evidence embedded download bytes');
+
+  asFiled.tab(2);
+  noSelection(asFiled);
+  asFiled.clickCell('C9');
+  expectCell(asFiled,{file:evidenceFile,sheet:'Cash and Debt',cell:'C9',value:'5,359.013',
+    formula:"='Sources'!C19/1000000000",path:'./dmx-workbook.html?sheet=Cash%20and%20Debt&cell=C9'});
+  asFiled.switchBook('treasury');
+  noSelection(asFiled);
+  await asFiled.loaded('Treasury Stress · 1 / 2');
+  asFiled.clickCell('C9');
+  expectCell(asFiled,{file:treasuryFile,sheet:'Treasury Stress',cell:'C9',value:'30',
+    path:'./dmx-workbook.html?book=treasury&sheet=Treasury%20Stress&cell=C9'});
+  assert.match(asFiled.n('reference-context').textContent,/^Treasury scenario workbook:/);
+  asFiled.tab(1);
+  noSelection(asFiled);
+  asFiled.clickCell('C9');
+  const inputs={file:treasuryFile,sheet:'Filed Inputs',cell:'C9',value:'22,380,763,555,101',
+    path:'./dmx-workbook.html?book=treasury&sheet=Filed%20Inputs&cell=C9'};
+  const reopen=expectCell(asFiled,inputs);
+  const exactReopen=openInlineViewer(html,reopen);
+  await exactReopen.loaded('Filed Inputs · 2 / 2');
+  expectCell(exactReopen,inputs);
+  assert.match(exactReopen.cell('E9').children[0]?.href??'',/\.pdf#page=25$/,'Note 5 source link');
+  // Reopening a relative cell link from an extracted checkout must not go to the web.
+  const local=new URL(inputs.path,'file:///checkout/deals-work-sample/web/dmx-workbook.html');
+  const localUI=openInlineViewer(html,local,'unavailable');
+  await localUI.loaded('Filed Inputs · 2 / 2');
+  assert.equal(expectCell(localUI,inputs).protocol,'file:');
+  assert.equal(localUI.n('copy-reference').disabled,true);
+  assert.match(localUI.n('reference-status').textContent,/copy the reference manually/);
+
+  for(const url of exampleLinks){
+    const cell=url.searchParams.get('cell');
+    const sharedURL=new URL(url);
+    sharedURL.searchParams.set('eligible','20');
+    sharedURL.searchParams.set('horizon','60');
+    const saved=openInlineViewer(html,sharedURL,'denied');
+    await saved.loaded('Treasury Stress · 1 / 2');
+    expectCell(saved,{...savedTreasury[cell],file:treasuryFile,sheet:'Treasury Stress',cell,
+      path:'./dmx-workbook.html?book=treasury&sheet=Treasury%20Stress&cell='+cell});
+    assert.equal(saved.cell('C11').dataset.val,'35.00%','Browser assumptions must never leak into saved workbook');
+    assert.equal(saved.cell('C5').dataset.val,'HOLD','Saved scenario is not payment evidence');
+    await saved.copy();
+    assert.equal(saved.n('cell-reference-text').selected,true);
+    assert.match(saved.n('reference-status').textContent,/selected for manual copy/);
+  }
+
+  const pending=openInlineViewer(html,filingLink,'pending');
+  await pending.loaded('IPO Bridge · 2 / 7');
+  const oldCopy=pending.copy();
+  pending.switchBook('treasury');
+  await pending.loaded('Treasury Stress · 1 / 2');
+  pending.resolveClipboard();
+  await oldCopy;
+  noSelection(pending);
+  const mismatched=openInlineViewer(html,new URL('?book=treasury&sheet=IPO%20Bridge&cell=C21',entry));
+  await mismatched.loaded('Treasury Stress · 1 / 2');
+  noSelection(mismatched);
+}
+
+await verify(viewer);
+const probes=[
+  ['lost workbook in reopen link',"(treasury?'book=treasury&':'')","''",/Reopen URL/],
+  ['stale citation on switch',"currentSheet='';setCellReference('');","currentSheet='';",/Stale cell reference/],
+  ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
+    'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
+];
+if(options['self-test']){
+  for(const [label,before,after,error] of probes){
+    const mutant=viewer.replace(before,after);
+    assert.notEqual(mutant,viewer,'Mutation not applied: '+label);
+    await assert.rejects(()=>verify(mutant),error,label);
+  }
+}
+console.log('PASS: document entry links, both exact XLSX downloads, switching/reopen/clipboard and saved scenario isolation'
+  +(options['self-test']?' (3 negative controls).':'.'));
