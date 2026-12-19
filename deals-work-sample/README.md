@@ -1,6 +1,6 @@
 # DMX | Post-IPO reviewer guide
 
-**Keep the review open. Do not reprice the July model.** Operating cash flow fell **VND 3,482bn** year on year despite **VND 4,058bn** more operating cash before working capital. A **VND 6,394bn adverse working-capital swing**, concentrated in inventory and payables, explains the disconnect. Separately, reconcile September issuance cash to October’s documented use before adjusting post-IPO cash and debt.
+**Keep the review open. Do not reprice the July model.** In the nine months to 30 September 2026, operating cash flow fell **VND 3,482bn** year on year despite **VND 4,058bn** more operating cash before working capital. A **VND 6,394bn adverse working-capital swing**, concentrated in inventory and payables, explains the disconnect. Separately, reconcile September issuance cash to October’s documented use before adjusting post-IPO cash and debt.
 
 [**Filing workpaper XLSX**](DMX_Post_IPO_Workpaper.xlsx) · [**Editable treasury XLSX**](DMX_Treasury_Stress.xlsx) · [**Read the deal lead memo**](DMX_POST_IPO_DESK_REVIEW.md) · [Issuer cash-flow statement](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10)
 
