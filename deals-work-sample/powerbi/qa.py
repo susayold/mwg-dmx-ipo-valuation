@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Read-only negative cases for DMX source and accounting boundaries."""
+import argparse,base64,gzip,json,re
+from pathlib import Path
+from unittest.mock import patch
+from build import build
+a=argparse.ArgumentParser(); a.add_argument("--repo",type=Path,default=Path(__file__).resolve().parents[2])
+repo=a.parse_args().repo.resolve()
+_,v=build(repo)
+for k,n in {"9M_CFO_change_vnd":-3481948948117,"9M_WC_swing_vnd":-6393805160408,"same_lines_change_vnd":6774043032823,"issuer_headline_change_vnd":-6541036967177,"basis_difference_vnd":13315080000000}.items(): assert v[k]==n
+orig=Path.read_text
+PAT=r'(<script id="data" type="application/octet-stream">)([^<]+)(</script>)'
+def with_packet(s,change):
+    def sub(m):
+        j=json.loads(gzip.decompress(base64.b64decode(m[2].strip())))
+        change(j)
+        return m[1]+base64.b64encode(gzip.compress(json.dumps(j).encode())).decode()+m[3]
+    return re.sub(PAT,sub,s)
+def change_cell(j,sheet,cell,value):
+    [s]=[s for s in j["sheets"] if s["name"]==sheet]
+    for _row,cs in s["rows"]:
+        for c in cs:
+            if c[0]==cell:c[1]=value;return
+    raise AssertionError(cell)
+def reject(file,mutation,error):
+    target=repo/"deals-work-sample/web"/file
+    def inject(self,*a,**kw):
+        s=orig(self,*a,**kw)
+        return mutation(s) if self.resolve()==target else s
+    with patch.object(Path,"read_text",inject):
+        try:build(repo)
+        except ValueError as e:
+            if error not in str(e):raise
+        else: raise AssertionError(error)
+w="dmx-workbook.html";l="dmx-ipo-liquidity.html"
+reject(w,lambda s:with_packet(s,lambda j:j.__setitem__("file","DMX_Treasury_Stress.xlsx")),"Wrong source workbook")
+reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Cash Conversion","C8","Q3 2026")),"Invalid reporting basis")
+reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Checks","D24","CLOSED")),"Diligence status drift")
+reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","C31","1,465,062,854,647")),"failed exact VND")
+reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","C21","22,380,763,555,102")),"Note 5 fails")
+reject(l,lambda s:s.replace("sepInvest:32769906535577","sepInvest:32769906535578"),"September does not tie")
+reject(l,lambda s:s.replace("juneEscrow:","juneCash:"),"Invalid liquidity amounts")
+print("PASS: 1 exact positive + 7 source mutations; no model, workpaper or website changes")
+

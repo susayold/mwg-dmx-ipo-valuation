@@ -1,0 +1,59 @@
+table Liquidity
+
+	column 'Comparison'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Comparison
+
+	column '30 June VND bn'
+		dataType: double
+		formatString: #,0.000
+		summarizeBy: none
+		sourceColumn: 30 June VND bn
+
+	column '30 September VND bn'
+		dataType: double
+		formatString: #,0.000
+		summarizeBy: none
+		sourceColumn: 30 September VND bn
+
+	column 'Change VND bn'
+		dataType: double
+		formatString: #,0.000
+		summarizeBy: none
+		sourceColumn: Change VND bn
+
+	column 'June escrow included VND bn'
+		dataType: double
+		formatString: #,0.000
+		summarizeBy: none
+		sourceColumn: June escrow included VND bn
+
+	column 'Evidence and constraint'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Evidence and constraint
+
+	measure 'Same lines change' = CALCULATE ( SELECTEDVALUE ( Liquidity[Change VND bn] ), Liquidity[Comparison] = "A | Same reported asset lines" )
+		formatString: #,0.000;(#,0.000);0.000
+
+	measure 'Issuer headline change' = CALCULATE ( SELECTEDVALUE ( Liquidity[Change VND bn] ), Liquidity[Comparison] = "B | Reconstructed issuer headline" )
+		formatString: #,0.000;(#,0.000);0.000
+
+	measure 'Escrow basis difference' = CALCULATE ( SELECTEDVALUE ( Liquidity[June escrow included VND bn] ), Liquidity[Comparison] = "B | Reconstructed issuer headline" )
+		formatString: #,0.000;(#,0.000);0.000
+
+	measure 'June comparison amount' = SELECTEDVALUE ( Liquidity[30 June VND bn] )
+		formatString: #,0.000;(#,0.000);0.000
+
+	measure 'September comparison amount' = SELECTEDVALUE ( Liquidity[30 September VND bn] )
+		formatString: #,0.000;(#,0.000);0.000
+
+	partition Liquidity = m
+		mode: import
+		source =
+			let
+			    Raw = #table({"Comparison", "30 June VND bn", "30 September VND bn", "Change VND bn", "June escrow included VND bn", "Evidence and constraint"}, {{"A | Same reported asset lines", 31354.876714347, 38128.91974717, 6774.043032823, 0.0, "June and September BS 110 + 120. Not unrestricted cash."}, {"B | Reconstructed issuer headline", 44669.956714347, 38128.91974717, -6541.036967177, 13315.08, "June adds restricted IPO escrow (165), September does not. Not an IPO use bridge."}}),
+			    Typed = Table.TransformColumnTypes(Raw, {{"Comparison", type text}, {"30 June VND bn", type number}, {"30 September VND bn", type number}, {"Change VND bn", type number}, {"June escrow included VND bn", type number}, {"Evidence and constraint", type text}}, "en-US")
+			in
+			    Typed
