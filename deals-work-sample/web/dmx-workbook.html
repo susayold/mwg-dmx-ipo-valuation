@@ -110,6 +110,12 @@ async function showBook(mode,requested,address){
  try{
    if(!books.has(picker.value))books.set(picker.value,decode(isTreasury?'treasury-data':'data'));
    selected=await books.get(picker.value);
+   const expectedFile=isTreasury?TREASURY_FILE:EVIDENCE_FILE;
+   if(selected?.file!==expectedFile||!Array.isArray(selected.sheets)||!selected.sheets.length||
+     selected.sheets.some(sheet=>typeof sheet?.name!=='string'||!sheet.name.trim()||
+       !Array.isArray(sheet.cols)||!sheet.cols.length||!Array.isArray(sheet.rows)||!sheet.rows.length)){
+     throw new Error('Invalid saved workbook packet');
+   }
  }catch{if(seq===revision){byId('active').textContent='Workbook preview unavailable';byId('formula').textContent='Download the selected XLSX or open this page in a current browser.';}return;}
  if(seq!==revision)return;
  data=selected;
