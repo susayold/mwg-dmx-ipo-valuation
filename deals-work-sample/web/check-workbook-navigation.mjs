@@ -188,6 +188,22 @@ function documentLinks(html,file){
     return url;
   });
 }
+function verifyPortfolioWorkbookRoles(html){
+  const dmx=html.split('<article class="case" aria-labelledby="dmx-title">')[1]?.split('</article>')[0]??'';
+  const downloads=[...dmx.matchAll(/<a href="([^"]+\.xlsx)"( download)?>([^<]+)<\/a>/g)].map(([,href,download,label])=>({href,download:Boolean(download),label}));
+  assert.deepEqual(downloads,[
+    {href:'../'+evidenceFile,download:true,label:'Filing workpaper XLSX'},
+    {href:'../'+treasuryFile,download:true,label:'Editable treasury scenario XLSX'},
+  ],'Portfolio must distinguish the filing evidence download from the editable treasury model');
+  for(const [i,download] of downloads.entries()){
+    assert.equal(hash(readFileSync(resolve(base,'web',download.href))),[evidenceSha,treasurySha][i],
+      'Portfolio download must contain the exact advertised workbook');
+  }
+  const [source]=documentLinks(dmx,'deals-portfolio.html');
+  assert.ok(source&&!source.searchParams.has('book')&&source.searchParams.get('sheet')==='IPO Bridge'
+    &&source.searchParams.get('cell')==='C21','Portfolio evidence must open the signed IPO Bridge formula, not Treasury');
+}
+verifyPortfolioWorkbookRoles(portfolio);
 const filingLink=documentLinks(brief,'dmx-ipo-liquidity.html').find(u=>
   !u.searchParams.has('book')&&u.searchParams.get('sheet')==='IPO Bridge'&&u.searchParams.get('cell')==='C21');
 assert.ok(filingLink,'Liquidity brief must link the filing reconciliation at IPO Bridge!C21');
