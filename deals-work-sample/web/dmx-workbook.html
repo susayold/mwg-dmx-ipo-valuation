@@ -100,7 +100,7 @@ byId('focus-selected').addEventListener('click',()=>{
  sel.scrollIntoView({block:'nearest',inline:'nearest'});
  target.focus({preventScroll:true});
 });
-function choose(td,focus=false,move=false){if(!td)return;sel?.classList.remove('selected');sel=td;td.classList.add('selected');byId('address').textContent=td.dataset.addr;byId('formula').textContent=td.dataset.formula||td.dataset.val||'(blank)';setSavedDisplay(td);setCellReference(td.dataset.addr,td.dataset.formula);setDirectSavedInput(td.dataset.formula);if(move)td.scrollIntoView({block:'nearest',inline:'nearest'});if(focus)td.focus({preventScroll:true});}
+function choose(td,focus=false,move=false){if(!td)return;sel?.classList.remove('selected');sel=td;td.classList.add('selected');byId('address').textContent=td.dataset.addr;byId('formula').textContent=td.dataset.formula||td.dataset.val||'(blank)';setSavedDisplay(td);setCellReference(td.dataset.addr,td.dataset.formula);setDirectSavedInput(td.dataset.formula,td.dataset.addr);if(move)td.scrollIntoView({block:'nearest',inline:'nearest'});if(focus)td.focus({preventScroll:true});}
 // The evidence packet stores native register destinations in column G, not as hyperlink metadata.
 const registerOrigins=new Set([
  'https://cdnv2-tmdt.dmx.vn','https://www.dmx.vn','https://github.com','https://investors.jbhifi.com.au',
@@ -121,9 +121,22 @@ function sourceRegisterLink(sheet,addr,val,row){
  }catch{return null;}
 }
 // Trace only this workbook's simple source-cell pulls, not general Excel dependencies.
-function setDirectSavedInput(formula){
+function setDirectSavedInput(formula,selectedAddress=''){
  const trace=byId('direct-saved-input');
  trace.hidden=true;trace.replaceChildren();
+ // The native register groups notes. Expose the exact filed page for the two share-count inputs.
+ if(grid.dataset.book==='evidence'&&currentSheet==='Sources'&&!formula&&(selectedAddress==='C52'||selectedAddress==='C53')){
+  const number=Number(selectedAddress.slice(1));
+  const row=data.sheets.find(s=>s.name==='Sources')?.rows.find(r=>r[0]===number)?.[1];
+  const field=col=>row?.find(c=>c[0]===col+number)?.[1];
+  const expected=selectedAddress==='C52'?'Note 23.2, outstanding, not fully diluted':'Note 23.2 opening';
+  if(field('C')&&field('E')==='shares'&&field('F')==='NOTES'&&field('G')===expected){
+   const a=document.createElement('a');
+   a.href='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=37';
+   a.textContent='Signed Note 23.2 (PDF p. 37)';a.target='_blank';a.rel='noopener noreferrer';
+   trace.append('Exact filing page: ',a);trace.hidden=false;return;
+  }
+ }
  const ref=/^='(Sources|Filed Inputs)'!(\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6})(?:\/1000000000)?$/.exec(formula??'');
  const treasury=grid.dataset.book==='treasury';
  if(!ref||ref[1]!== (treasury?'Filed Inputs':'Sources'))return;

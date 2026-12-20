@@ -697,6 +697,48 @@ async function verifyTreasuryFilingCrossLinks(html){
   }
   assert.equal(ui.location.href,treasury.href,'Selecting cross-reference cells does not rewrite the source tab');
 }
+async function verifyShareCountNotePage(html){
+  const pdf='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf';
+  const path=new URL('file:///extracted/DMX-draft/deals-work-sample/web/dmx-workbook.html?sheet=Sources&cell=C52');
+  const filing=openInlineViewer(html,path);
+  await filing.loaded('Sources · 6 / 7');
+  const inspect=(at,value)=>{
+    expectCell(filing,{file:evidenceFile,sheet:'Sources',cell:at,value,
+      path:'./dmx-workbook.html?sheet=Sources&cell='+at});
+    assert.equal(filing.n('saved-display').textContent,'Unit: shares');
+    const evidence=filing.n('direct-saved-input');
+    const note=evidence.children.find(e=>e?.tag==='a');
+    assert.equal(evidence.hidden,false,'Share counts must expose the exact signed Note 23.2 page');
+    assert.equal(note?.href,pdf+'#page=37','Consolidated PDF physical page, not a company-only report');
+    assert.equal(note.textContent,'Signed Note 23.2 (PDF p. 37)');
+    assert.equal(note.target,'_blank');assert.equal(note.rel,'noopener noreferrer');
+    assert.equal(note.events.click,undefined,'External filing leaves the workbook history untouched');
+  };
+  inspect('C52','1,267,722,000');
+  filing.clickCell('C53');
+  inspect('C53','1,101,283,500');
+  filing.clickCell('C9');
+  assert.equal(filing.n('direct-saved-input').hidden,true,'IPO shares stay separate from Note 23.2 counts');
+  assert.deepEqual(filing.n('direct-saved-input').children,[]);
+  assert.equal(filing.cell('E67').children[0]?.href,pdf,
+    'The original generic NOTES register still opens the whole filing');
+  filing.clickCell('C52');
+  inspect('C52','1,267,722,000');
+}
+async function verifyAlteredShareMetadataStaysInert(){
+  const pattern=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const stored=viewer.match(pattern)?.[1];
+  assert.ok(stored);
+  for(const [address,value] of [['C52',''],['E52','VND'],['F52','IPO'],['G52','Note 23.1']]){
+    const data=JSON.parse(gunzipSync(Buffer.from(stored,'base64')).toString('utf8'));
+    data.sheets.find(t=>t.name==='Sources').rows.find(r=>r[0]===52)[1]
+      .find(c=>c[0]===address)[1]=value;
+    const mutated=viewer.replace(stored,gzipSync(JSON.stringify(data)).toString('base64'));
+    const bad=openInlineViewer(mutated,new URL('?sheet=Sources&cell=C52',entry));
+    await bad.loaded('Sources · 6 / 7');
+    assert.equal(bad.n('direct-saved-input').hidden,true,'Do not add a note link to changed source metadata: '+address);
+  }
+}
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -804,6 +846,7 @@ async function verify(html){
 }
 
 await verify(viewer);
+await verifyShareCountNotePage(viewer);
 await verifyTreasuryFilingCrossLinks(viewer);
 async function verifyOutOfScopeTreasuryLiteralsStayInert(){
   const packet=/<script id="treasury-data" type="application\/octet-stream">([^<]+)<\/script>/;
@@ -893,11 +936,12 @@ const probes=[
 if(options['self-test']){
   await verifyUnsafeFilingLinksStayInert();
   await verifyOutOfScopeTreasuryLiteralsStayInert();
+  await verifyAlteredShareMetadataStaysInert();
   for(const [label,before,after,error] of probes){
     const mutant=viewer.replace(before,after);
     assert.notEqual(mutant,viewer,'Mutation not applied: '+label);
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (24 regression probes, 9 rejected source URLs and 5 rejected treasury literals).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (24 regression probes, 9 rejected source URLs 5 rejected treasury literals and 4 rejected share metadata entries).':'.'));
