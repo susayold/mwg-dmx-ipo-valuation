@@ -14,6 +14,7 @@ assert.equal(new Set(ids).size,ids.length,'No duplicate HTML ids');
 for(const [,link] of source.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(link),`In-page link #${link} exists`);
 for(const s of ['31,354.877','38,128.920','44,669.957','6,541.037','6,774.043','13,315.080']) assert.ok(source.includes(s),`No-JS document exposes ${s}`);
 assert.ok(source.includes('href="./dmx-workbook.html"'),'Sibling workbook CTA');
+assert.match(source,/<a id="scope-link" target="_blank" rel="noopener">/,'Native comparison permalink must work without clipboard permissions');
 const reportUse=source.match(/<li><time datetime="2026-10-23">[^<]+<\/time><h3>Use of funds reported through 23 Oct<\/h3>[\s\S]*?<\/li>/)?.[0]??'';
 assert.match(reportUse,/cumulative use from the 30 June offer close through 23 October:[\s\S]*13,206\.647bn[\s\S]*108\.433bn[\s\S]*does not give individual repayment dates\./,'23 Oct is a cumulative reporting boundary, not a repayment date');
 assert.match(reportUse,/4dfa46ec924cbb67faaf0176b3470c8b\.pdf#page=3/,'Cumulative use is linked to the signed physical page 3');
@@ -24,7 +25,13 @@ const make=()=>({dataset:{},style:{},textContent:'',hidden:true,attributes:{},ev
 const elements=Object.fromEntries(ids.map(id=>[id,make()]));
 const scope=elements['scope-controls'];
 let checked='same';
-scope.querySelector=()=>({value:checked});
+scope.querySelector=selector=>{
+ if(selector==='input:checked')return {value:checked};
+ const choices=['same','headline'];
+ const value=choices.find(key=>selector==='input[value="'+key+'"]');
+ assert.ok(value,'Requested comparison basis must be an exact radio');
+ return {set checked(state){if(state)checked=value;}};
+};
 const list=elements['source-list'];
 list.children=[...source.matchAll(/<li data-order="(\d+)" data-date="([\d-]+)"/g)].map(([,order,date])=>({dataset:{order,date}}));
 assert.equal(list.children.length,6);
@@ -33,8 +40,13 @@ const sort=elements['source-sort'];
 sort.options=[{text:'By topic'},{text:'Newest publication'},{text:'Oldest publication'}];
 const pageEvents={}, tasks=[];
 const window={addEventListener:(event,listener)=>{pageEvents[event]=listener;}};
-vm.runInNewContext(scripts[0][1],{document:{getElementById:id=>elements[id]},window,Intl,
- setTimeout:(work,wait)=>{assert.equal(wait,0,'Use a deferred history restore check');tasks.push(work);}});
+const boot=href=>{
+ window.location={href};
+ vm.runInNewContext(scripts[0][1],{document:{getElementById:id=>elements[id]},window,Intl,URL,
+  setTimeout:(work,wait)=>{assert.equal(wait,0,'Use a deferred history restore check');tasks.push(work);}});
+};
+const localEntry='file:///case/web/dmx-ipo-liquidity.html';
+boot(localEntry+'?review=07#comparison');
 const val=id=>elements[id].textContent;
 assert.equal(scope.hidden,false);
 assert.equal(val('scope-delta'),'+6,774.043');
@@ -49,6 +61,9 @@ assert.equal(val('sep-total'),'38,128.920');
 assert.equal(elements['scope-result'].dataset.neg,'yes');
 assert.ok(Number.parseFloat(elements['june-escrow'].style.width)>0);
 assert.ok(elements['scope-chart'].attributes['aria-label'].startsWith('Issuer headline comparison.'));
+assert.equal(elements['scope-link'].href,localEntry+'?review=07&scope=headline#comparison');
+assert.match(val('scope-link'),/^Open issuer-headline/);
+assert.equal(window.location.href,localEntry+'?review=07#comparison','Changing basis does not rewrite browser history');
 checked='same';
 scope.events.change({target:{name:'scope',value:checked}});
 assert.equal(val('scope-delta'),'+6,774.043');
@@ -77,7 +92,21 @@ assert.equal(sortAs('new',1),'3,5,6,4,1,2');
 assert.equal(sortAs('old',2),'2,1,4,3,5,6');
 assert.equal(sortAs('topic',0),'1,2,3,4,5,6');
 assert.equal(val('sort-status'),'Evidence sorted: by topic.');
-console.log('Checks passed: source structure, static values, both comparison bases, browser history resync, status, and all three sort modes. No browser layout test in this script.');
+for(const [params,basis,delta] of [
+ ['','same','+6,774.043'],
+ ['?scope=headline','headline','−6,541.037'],
+ ['?scope=same','same','+6,774.043'],
+ ['?scope=headline&scope=same','same','+6,774.043'],
+ ['?scope=payment','same','+6,774.043'],
+ ['?scope=','same','+6,774.043'],
+]){
+ checked='same'; // fresh document; no native history restoration
+ boot(localEntry+params+'#evidence');
+ assert.equal(checked,basis,'Cold permalink must select exactly one valid basis');
+ assert.equal(val('scope-delta'),delta,'A fresh permalink must reproduce the selected comparison');
+ assert.equal(elements['scope-link'].href,localEntry+'?scope='+basis+'#comparison','Permalink stays local and canonical');
+}
+console.log('Checks passed: source structure, static values, both comparison bases, browser history resync, portable pinned basis, status, and all three sort modes. No browser layout test in this script.');
 
 const viewer=fs.readFileSync(path.join(path.dirname(file),'dmx-workbook.html'),'utf8');
 const packet=viewer.match(/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/);

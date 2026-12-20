@@ -31,7 +31,7 @@ main section{padding:58px 0;border-bottom:1px solid var(--line);scroll-margin-to
 <div class="compare-grid"><div class="panel">
 <fieldset class="control" id="scope-controls" hidden><legend>Choose the June comparison basis</legend><div class="choices">
 <label><input type="radio" name="scope" value="same" checked><b>Same accounting lines</b></label><label><input type="radio" name="scope" value="headline"><b>Issuer headlines</b></label>
-</div></fieldset><noscript><p class="noscript">The chart shows the same accounting lines. The table below lists both comparisons.</p></noscript>
+</div><p class="small" style="margin:8px 0 0"><a id="scope-link" target="_blank" rel="noopener">Open this comparison in a new tab</a></p></fieldset><noscript><p class="noscript">The chart shows the same accounting lines. The table below lists both comparisons.</p></noscript>
 <div class="plot" id="scope-chart" role="img" aria-label="June 31,354.877 and September 38,128.920 billion VND in cash equivalents plus short-term investments">
 <div class="chart-row"><div class="chart-label"><time datetime="2026-06-30">30 Jun 2026</time><strong id="june-total">31,354.877</strong></div><div class="track" aria-hidden="true"><span class="cash" id="june-cash" style="width:7.378%"></span><span class="inv" id="june-invest" style="width:57.945%"></span><span class="esc" id="june-escrow" style="width:0%"></span></div></div>
 <div class="chart-row"><div class="chart-label"><time datetime="2026-09-30">30 Sep 2026</time><strong id="sep-total">38,128.920</strong></div><div class="track" aria-hidden="true"><span class="cash" id="sep-cash" style="width:11.165%"></span><span class="inv" id="sep-invest" style="width:68.271%"></span></div></div>
@@ -106,11 +106,24 @@ main section{padding:58px 0;border-bottom:1px solid var(--line);scroll-margin-to
  };
  const scope=byId('scope-controls');
  if(scope){
+   const saved=new URL(window.location.href).searchParams.getAll('scope');
+   if(saved.length){
+     const basis=saved.length===1&&saved[0]==='headline'?'headline':'same';
+     scope.querySelector('input[value="'+basis+'"]').checked=true;
+   }
    scope.hidden=false;
    let renderedBasis;
    const syncScope=()=>{
-     const basis=scope.querySelector('input:checked')?.value??'same';
-     if(basis!==renderedBasis){update(basis);renderedBasis=basis;}
+     const basis=scope.querySelector('input:checked')?.value==='headline'?'headline':'same';
+     if(basis===renderedBasis)return;
+     update(basis);
+     const link=byId('scope-link');
+     const proof=new URL(window.location.href);
+     proof.searchParams.set('scope',basis);
+     proof.hash='comparison';
+     link.href=proof.href;
+     link.textContent=basis==='headline'?'Open issuer-headline comparison in a new tab':'Open same-lines comparison in a new tab';
+     renderedBasis=basis;
    };
    scope.addEventListener('change',e=>{if(e.target.name==='scope')syncScope();});
    syncScope();
