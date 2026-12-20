@@ -40,12 +40,13 @@ const savedTreasury={
   C34:{value:'33.53%',formula:'=IF($C$7="Ready",IF(C33<C31,C32+1,C32)/10000,"")'},
 };
 
-function openInlineViewer(html,url,clipboard='available'){
+function openInlineViewer(html,url,clipboard='available',allowObjectURL=true){
   const body=html.match(/<script>([\s\S]+?)<\/script>/)?.[1];
   assert.ok(body,'Production inline viewer script missing');
   const packets=new Map([...html.matchAll(/<script id="([\w-]+)" type="application\/octet-stream">([^<]+)<\/script>/g)]
     .map(([,id,encoded])=>[id,encoded]));
   const nodes=new Map(), downloaded=[], blobs=new Map(), copies=[], decodes=[];
+  const evidenceDownload=html.match(/<a\b[^>]*\bid="download"\s+href="([^"]+)"\s+download>/)?.[1];
   let release;
 
   class Element {
@@ -70,13 +71,18 @@ function openInlineViewer(html,url,clipboard='available'){
     select(){this.selected=true;}
     focus(){document.activeElement=this;}
     scrollIntoView(){}
-    click(){
-      if(this.tag==='a')downloaded.push(this);
-      return this.onclick?.();
+    click(event={button:0,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}}){
+      const result=this.onclick?.(event);
+      if(this.tag==='a'&&this.href&&!event.defaultPrevented)downloaded.push(this);
+      return result;
     }
   }
   const n=id=>{
-    if(!nodes.has(id))nodes.set(id,new Element(id,packets.get(id)));
+    if(!nodes.has(id)){
+      const el=new Element(id==='download'&&evidenceDownload?'a':id,packets.get(id));
+      if(id==='download'&&evidenceDownload){el.href=evidenceDownload;el.download=evidenceDownload.split('/').at(-1);}
+      nodes.set(id,el);
+    }
     return nodes.get(id);
   };
   const document={title:'Filing workpaper',getElementById:n,createElement:tag=>new Element(tag)};
@@ -96,7 +102,10 @@ function openInlineViewer(html,url,clipboard='available'){
     return true;
   }
   class LocalURL extends URL {
-    static createObjectURL(blob){const id='blob:test-'+blobs.size;blobs.set(id,blob);return id;}
+    static createObjectURL(blob){
+      if(!allowObjectURL)throw new Error('Blob URL creation unavailable');
+      const id='blob:test-'+blobs.size;blobs.set(id,blob);return id;
+    }
     static revokeObjectURL(id){blobs.delete(id);}
   }
   const navigator=clipboard==='unavailable'?{}:{clipboard:{async writeText(value){
@@ -143,6 +152,11 @@ function noSelection(ui){
   assert.equal(ui.n('reference-status').textContent,'','Stale clipboard status must clear');
 }
 function verifyPublicDownloadTargets(html){
+  const filing=html.match(/<a\b[^>]*\bid="download"\s+href="([^"]+)"\s+download>/)?.[1];
+  assert.equal(filing,'../'+evidenceFile,'Filing archive download target');
+  const noJs=html.match(/<noscript>([\s\S]*?)<\/noscript>/)?.[1]??'';
+  assert.deepEqual(hrefs(noJs),['../'+evidenceFile,'../'+treasuryFile],
+    'No-JavaScript view must still offer both sibling workbooks');
   const primary=html.match(/<div id="treasury-mode"[^>]*>[\s\S]*?<a\b[^>]*\bhref="([^"]+)"\s+download>/)?.[1];
   assert.equal(primary,'../'+treasuryFile,'Treasury primary download target');
   assert.equal(hash(readFileSync(resolve(base,'web',primary))),treasurySha,'Treasury exact binary');
@@ -273,8 +287,31 @@ async function verifySelectedCellFocus(html){
   assert.equal(register.focused,link,'A selected source must focus the actual PDF link, not the cell behind it');
 }
 
+async function verifyFilingDownloadFallback(html){
+  const local=new URL('file:///checkout/deals-work-sample/web/dmx-workbook.html?sheet=IPO%20Bridge&cell=C21');
+  const badEmbedded=html.replace(/(<script id="book" type="application\/octet-stream">)[^<]+/,'$1'+Buffer.from('not an XLSX archive').toString('base64'));
+  const badGrid=html.replace(/(<script id="data" type="application\/octet-stream">)[^<]+/,'$1!');
+  for(const [page,blobAllowed,loaded] of [
+    [html,false,'IPO Bridge · 2 / 7'],
+    [badEmbedded,true,'IPO Bridge · 2 / 7'],
+    [badGrid,false,'Workbook preview unavailable'],
+  ]){
+    const ui=openInlineViewer(page,local,'unavailable',blobAllowed);
+    await ui.loaded(loaded);
+    if(loaded==='Workbook preview unavailable')noSelection(ui);
+    ui.n('download').click();
+    assert.equal(ui.downloaded.length,1,'Archive fallback must initiate exactly one download');
+    const file=ui.downloaded[0];
+    assert.equal(file.download,evidenceFile);
+    assert.equal(new URL(file.href,local).href,
+      'file:///checkout/deals-work-sample/'+evidenceFile,'Use the matching sibling XLSX, not a live URL');
+    assert.equal(ui.blobs.size,0,'Do not start an unsupported or malformed embedded download');
+  }
+}
+
 async function verify(html){
   verifyPublicDownloadTargets(html);
+  await verifyFilingDownloadFallback(html);
   await verifySignedHandoffs(html);
   const asFiled=openInlineViewer(html,filingLink);
   await asFiled.loaded('IPO Bridge · 2 / 7');
@@ -284,6 +321,7 @@ async function verify(html){
   assert.deepEqual(asFiled.copies,[cite(evidenceFile,'IPO Bridge','C21')]);
   assert.equal(asFiled.n('reference-status').textContent,'Reference copied.');
   asFiled.n('download').click();
+  assert.equal(asFiled.downloaded.length,1,'Embedded download must not also trigger the archive link');
   assert.equal(asFiled.downloaded[0]?.download,evidenceFile,'Evidence download name');
   const blob=asFiled.blobs.get(asFiled.downloaded[0]?.href);
   assert.ok(blob,'Evidence XLSX must be served from the actual Blob');
@@ -405,6 +443,8 @@ const probes=[
   ['missing URL restore', "window.addEventListener('popstate',openSavedLocation);", '', /Viewer rendered wrong sheet/],
   ['inaccessible focus control','<button type="button" id="focus-selected">','<span id="focus-selected">',/Selected-cell focus control must be a native keyboard button/],
   ['focus misses the filing link',"sel.querySelector('a[href]')??sel",'sel',/A selected source must focus the actual PDF link/],
+  ['wrong filing fallback','id="download" href="../'+evidenceFile+'"','id="download" href="../'+treasuryFile+'"',/Filing archive download target/],
+  ['duplicate embedded and archive downloads','  event.preventDefault();\n }catch{/* Leave the archive','  /* Do not cancel */\n }catch{/* Leave the archive',/Embedded download must not also trigger/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
 ];
@@ -416,5 +456,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads, switching/reopen/history/clipboard, keyboard cell/source focus, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (8 regression probes and 9 rejected source URLs).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history/clipboard, keyboard cell/source focus, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (10 regression probes and 9 rejected source URLs).':'.'));
