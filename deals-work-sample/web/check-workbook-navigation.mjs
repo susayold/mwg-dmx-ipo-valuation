@@ -812,6 +812,21 @@ async function verifyTreasuryProofUnits(html){
     formula:savedTreasury.C29.formula,path:'./dmx-workbook.html?book=treasury&sheet=Treasury%20Stress&cell=C29'});
   assert.equal(ui.n('saved-display').textContent,'Saved display: 331,057,535,528 · Unit: VND',
     'Treasury headroom proof must expose its native whole-VND unit without the section heading');
+  for(const [cell,value,precedent] of [['F6','331.058','C29'],['F7','7,502.210','C31']]){
+    const path='./dmx-workbook.html?book=treasury&sheet=Treasury%20Stress&cell='+cell;
+    const summary=openInlineViewer(html,new URL(path,url));
+    await summary.loaded('Treasury Stress · 1 / 2');
+    const formula='=IF($C$7="Ready",'+precedent+'/1000000000,"")';
+    expectCell(summary,{file:treasuryFile,sheet:'Treasury Stress',cell,value,formula,path});
+    assert.equal(summary.n('saved-display').textContent,'Saved display: '+value+' · Unit: VND bn',
+      'Treasury saved summary must distinguish VND bn from its whole-VND formula input');
+  }
+  ui.clickCell('C31');
+  assert.equal(ui.n('saved-display').textContent,'Saved display: 7,502,209,708,757 · Unit: VND',
+    'The native B31 label identifies the minimum deposit amount as whole VND, unlike its summary');
+  ui.clickCell('F8');
+  assert.equal(ui.n('saved-display').textContent,'Saved display: 33.53%',
+    'Do not label the adjacent summary percentage as VND bn');
   ui.clickCell('C12');
   assert.equal(ui.n('formula').textContent,'2,000.000');
   assert.equal(ui.n('saved-display').textContent,'Unit: VND bn','Editable floor uses a different native scale');
@@ -828,13 +843,19 @@ async function verifyNativeTreasuryUnitVariants(){
     [24,'B24','Modeled cash bridge','Saved display: 331,057,535,528'],
     [29,'C29','','Saved display: (no displayed value)'],
     [29,'C29','0','Saved display: 0 · Unit: VND'],
+    [31,'B31','Minimum deposit amount','Saved display: 7,502,209,708,757','C31'],
+    [31,'C31','=IF($C$7="Ready",MAX(0,SUM(C26:C27)-C17)/1000000000,"")','Saved display: 7,502,209,708,757','C31',2],
+    [6,'E6','Headroom / (gap)','Saved display: 331.058','F6'],
+    [7,'E7','Minimum deposits required','Saved display: 7,502.210','F7'],
+    [7,'F7','','Saved display: (no displayed value)','F7'],
+    [6,'F6','=IF($C$7="Ready",C29,"")','Saved display: 331.058','F6',2],
   ];
-  for(const [row,cell,v,expected] of cases){
+  for(const [row,cell,v,expected,selection='C29',part=1] of cases){
     const payload=JSON.parse(gunzipSync(Buffer.from(stock,'base64')).toString('utf8'));
     const changed=payload.sheets.find(s=>s.name==='Treasury Stress').rows.find(r=>r[0]===row)[1].find(c=>c[0]===cell);
-    changed[1]=v;
+    changed[part]=v;
     const draft=viewer.replace(stock,gzipSync(JSON.stringify(payload)).toString('base64'));
-    const ui=openInlineViewer(draft,new URL('?book=treasury&sheet=Treasury%20Stress&cell=C29',entry));
+    const ui=openInlineViewer(draft,new URL('?book=treasury&sheet=Treasury%20Stress&cell='+selection,entry));
     await ui.loaded('Treasury Stress · 1 / 2');
     assert.equal(ui.n('saved-display').textContent,expected,'Treasury unit handling for '+cell+' '+String(v));
   }
@@ -1169,4 +1190,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (30 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
+  +(options['self-test']?' (30 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 9 Treasury unit variants).':'.'));

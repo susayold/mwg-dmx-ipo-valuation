@@ -200,6 +200,15 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
   if(grid.dataset.book==='treasury'&&sheet.name==='Treasury Stress'&&val){
    if(addr==='C12'&&row[1].some(c=>c[0]==='B12'&&c[1]==='Minimum operating cash (VND bn)'))td.dataset.unit='VND bn';
    if(addr==='C29'&&sheet.rows.some(([n,c])=>n===24&&c.some(x=>x[0]==='B24'&&x[1]==='Modeled cash bridge (VND)')))td.dataset.unit='VND';
+   if(addr==='C31'&&f==='=IF($C$7="Ready",MAX(0,SUM(C26:C27)-C17),"")'&&
+      row[1].some(c=>c[0]==='B31'&&c[1]==='Minimum deposit amount (VND)'))td.dataset.unit='VND';
+   // The two native summary cards use VND bn, unlike their whole-VND precedents.
+   if((addr==='F6'&&f==='=IF($C$7="Ready",C29/1000000000,"")'&&
+       row[1].some(c=>c[0]==='E6'&&c[1]==='Headroom / (gap), VND bn'))||
+      (addr==='F7'&&f==='=IF($C$7="Ready",C31/1000000000,"")'&&
+       row[1].some(c=>c[0]==='E7'&&c[1]==='Minimum deposits required, VND bn'))){
+    td.dataset.unit='VND bn';
+   }
   }
  if(grid.dataset.book==='treasury'&&!val&&!f){td.classList.add('empty');td.tabIndex=-1;}
  const source=grid.dataset.book==='evidence'?sourceRegisterLink(sheet.name,addr,val,row[1]):null;
