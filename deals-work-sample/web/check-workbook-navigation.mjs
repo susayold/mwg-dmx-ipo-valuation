@@ -71,7 +71,7 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true){
     insertCell(){return this.insert('td');}
     select(){this.selected=true;}
     focus(){document.activeElement=this;}
-    scrollIntoView(){}
+    scrollIntoView(options){this.scrollOptions=options;}
     click(event={button:0,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}}){
       const result=this.onclick?.(event);
       if(this.tag==='a'&&this.href&&!event.defaultPrevented)downloaded.push(this);
@@ -416,7 +416,7 @@ async function verifyDepartingSelection(html){
 async function verifyWorksheetNames(html){
   assert.match(html,/<div id="worksheet-panel" role="tabpanel" aria-labelledby="active">/,
     'Selected worksheets require a named tab panel');
-  assert.match(html,/<div class="grid" id="grid" role="region" tabindex="0" aria-labelledby="active">/,
+  assert.match(html,/<div class="grid" id="grid" role="region" tabindex="0" aria-labelledby="active"(?: aria-describedby="grid-keyboard")?>/,
     'Scrollable worksheet must reference the visible sheet heading');
   const ui=openInlineViewer(html,filingLink);
   function assertNames(view,label,name,index){
@@ -538,6 +538,55 @@ async function verifySourceMeasureUnits(html){
   assert.equal(sources.n('saved-display').hidden,true,'Filing source unit must not leak into the companion book');
 }
 
+async function verifyReturnFromWorksheet(html){
+  assert.match(html,/<p id="grid-keyboard" class="grid-keyboard" hidden>Press Esc in the worksheet to return to its tab\.<\/p>/,
+    'Grid keyboard return needs a visible instruction');
+  assert.match(html,/<div class="grid" id="grid" role="region" tabindex="0" aria-labelledby="active" aria-describedby="grid-keyboard">/,
+    'Grid must expose the keyboard hint as its description');
+  const original=new URL('?sheet=Sources&cell=E79#grid',entry);
+  const ui=openInlineViewer(html,original);
+  await ui.loaded('Sources · 6 / 7');
+  const grid=ui.n('grid'), tabs=ui.n('tabs'), tab=tabs.children[5];
+  assert.equal(ui.n('grid-keyboard').hidden,false,'A loaded worksheet keeps the keyboard hint visible');
+  const saved=ui.n('cell-reference-text').value;
+  const anchor=ui.cell('E79').children[0];
+  ui.n('focus-selected').events.click();
+  assert.equal(ui.focused,anchor,'Test begins with the actual long-sheet PDF link');
+  const dispatch=(key,{editable=false,modified={},claimed=false}={})=>{
+    let blocked=false;
+    grid.events.keydown({key,...modified,defaultPrevented:claimed,
+      target:{closest:selector=>selector==='a'?null:editable?{}:null},
+      preventDefault(){blocked=true;}});
+    return blocked;
+  };
+  for(const key of ['altKey','ctrlKey','metaKey','shiftKey']){
+    assert.equal(dispatch('Escape',{modified:{[key]:true}}),false,'Modified Escape is not the worksheet shortcut');
+    assert.equal(ui.focused,anchor);
+  }
+  assert.equal(dispatch('Escape',{editable:true}),false,'Editables keep their own Escape');
+  assert.equal(dispatch('Escape',{claimed:true}),false,'Do not override earlier Escape handlers');
+  assert.equal(dispatch('Tab',{modified:{shiftKey:true}}),false,'Reverse Tab stays a native action');
+  const find=ui.n('find');find.focus();
+  find.events.keydown({key:'Escape',preventDefault(){assert.fail('Worksheet must not block native search Escape');}});
+  assert.equal(ui.focused,find,'Escape in Find is not the grid shortcut');
+  ui.n('focus-selected').events.click();
+
+  assert.equal(dispatch('Escape'),true,'Unmodified Escape in the grid must return to the active worksheet tab');
+  assert.equal(ui.focused,tab,'Escape focuses the current worksheet tab, not the page top or first sheet');
+  assert.equal(tab.scrollOptions?.block,'nearest','Active tab must be brought into view');
+  assert.equal(ui.n('address').textContent,'E79','Returning to tabs preserves the selected address');
+  assert.equal(ui.n('formula').textContent,'Open source','Returning to tabs preserves the saved value');
+  assert.equal(ui.n('cell-reference-text').value,saved,'Returning to tabs preserves the exact evidence citation');
+  assert.equal(ui.location.href,original.href,'Returning to tabs must not navigate or rewrite the hash');
+  assert.equal(ui.downloaded.length,0,'Returning to tabs does not activate the PDF or download');
+  assert.equal(tab.attrs['aria-selected'],'true');
+  tabs.onkeydown({key:'ArrowRight',preventDefault(){}});
+  assert.equal(ui.focused,tabs.children[6],'Sheet navigation immediately works from the returned focus');
+
+  const empty=openInlineViewer(html,new URL('?book=treasury&cell=C34&cell=C33',entry));
+  assert.equal(empty.n('grid-keyboard').hidden,true,'A rejected citation cannot advertise grid shortcuts');
+}
+
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -639,6 +688,7 @@ async function verify(html){
   await verifyDepartingSelection(html);
   await verifyAmbiguousCitations(html);
   await verifySourceMeasureUnits(html);
+  await verifyReturnFromWorksheet(html);
 }
 
 await verify(viewer);
@@ -682,6 +732,10 @@ const probes=[
   ['lost departing selection','history.replaceState(history.state,\'\',prior);','/* no departing selection */',/Back must restore the last reviewed sheet/],
   ['conflicting workbook selects a fallback',"if(view.getAll('book').length>1)","if(false)",/Ambiguous citation must show the specific warning|Ambiguous workbook must not pick an arbitrary download/],
   ['ambiguous worksheet renders a default grid',"if(issue)return;","if(ambiguousBook)return;",/Invalid route cannot label a substitute worksheet/],
+  ['no Escape return from grid',"if(e.key==='Escape'&&!e.defaultPrevented", "if(false&&e.key==='Escape'&&!e.defaultPrevented",
+    /Unmodified Escape in the grid must return/],
+  ['return leaves worksheet tab outside viewport',"activeTab.scrollIntoView({block:'nearest',inline:'nearest'});", '',
+    /Active tab must be brought into view/],
   ['missing source unit in inspector',"td.dataset.unit=sourceUnit;","td.dataset.unit='';",/Only supported numeric source rows display a unit/],
   ['wrong source amount scale legend','Source amounts use original units in column E.','Amounts in VND bn unless noted.',
     /Sources must not show the general VND bn legend/],
@@ -702,4 +756,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (19 regression probes and 9 rejected source URLs).':'.'));
+  +(options['self-test']?' (21 regression probes and 9 rejected source URLs).':'.'));
