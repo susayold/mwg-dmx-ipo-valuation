@@ -790,6 +790,48 @@ async function verifyShareCountNotePage(html){
   filing.clickCell('C52');
   inspect('C52','1,267,722,000');
 }
+async function verifyShareRollForwardProof(html){
+  const url=new URL('?sheet=Checks&cell=C20',entry);
+  const check=openInlineViewer(html,url);
+  await check.loaded('Checks · 7 / 7');
+  expectCell(check,{file:evidenceFile,sheet:'Checks',cell:'C20',value:'0.000000',
+    formula:"='Sources'!C53+'Sources'!C9-'Sources'!C52",path:'./dmx-workbook.html?sheet=Checks&cell=C20'});
+  const trace=check.n('direct-saved-input');
+  assert.equal(trace.hidden,false,'Outstanding-share proof must expose its three cited operands');
+  assert.match(trace.children[0],/not diluted; no recalculation/);
+  assert.deepEqual(trace.children.filter(e=>e?.tag==='a').map(a=>[a.href,a.textContent]),[
+    ['./dmx-workbook.html?sheet=Sources&cell=C53','Sources!C53 · Pre-IPO reported shares'],
+    ['./dmx-workbook.html?sheet=Sources&cell=C9','Sources!C9 · New shares actually allocated'],
+    ['./dmx-workbook.html?sheet=Sources&cell=C52','Sources!C52 · Post-IPO shares at 30 Sep'],
+  ]);
+  assert.ok(trace.children.filter(e=>e?.tag==='a').every(a=>a.events.click),'Internal evidence retains navigation and focus restoration');
+  check.clickCell('C19');
+  assert.equal(trace.hidden,true,'Do not extend provenance to other check formulas');
+  assert.deepEqual(trace.children,[]);
+}
+
+async function verifyAlteredShareRollForwardStaysInert(){
+  const pattern=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const packet=viewer.match(pattern)?.[1];
+  assert.ok(packet);
+  const url=new URL('?sheet=Checks&cell=C20',entry);
+  const mutations=[
+    ['Checks',20,'C20',2,"='Sources'!C53+'Sources'!C10-'Sources'!C52"],
+    ['Checks',20,'E20',1,'Fully diluted shares'],
+    ['Sources',9,'G9',1,'Maximum offered'],
+    ['Sources',52,'E52',1,'VND'],
+    ['Sources',53,'C53',1,''],
+  ];
+  for(const [sheet,row,cell,part,value] of mutations){
+    const payload=JSON.parse(gunzipSync(Buffer.from(packet,'base64')));
+    payload.sheets.find(s=>s.name===sheet).rows.find(r=>r[0]===row)[1].find(c=>c[0]===cell)[part]=value;
+    const draft=viewer.replace(packet,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const bad=openInlineViewer(draft,url);
+    await bad.loaded('Checks · 7 / 7');
+    assert.equal(bad.n('direct-saved-input').hidden,true,'No synthetic links with changed '+sheet+'!'+cell);
+    assert.deepEqual(bad.n('direct-saved-input').children,[]);
+  }
+}
 async function verifyAlteredShareMetadataStaysInert(){
   const pattern=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
   const stored=viewer.match(pattern)?.[1];
@@ -1126,6 +1168,7 @@ async function verify(html){
 
 await verify(viewer);
 await verifyShareCountNotePage(viewer);
+await verifyShareRollForwardProof(viewer);
 await verifyTreasuryProofUnits(viewer);
 await verifyTreasuryFilingCrossLinks(viewer);
 async function verifyOutOfScopeTreasuryLiteralsStayInert(){
@@ -1230,6 +1273,7 @@ if(options['self-test']){
   await verifyUnsafeFilingLinksStayInert();
   await verifyOutOfScopeTreasuryLiteralsStayInert();
   await verifyAlteredShareMetadataStaysInert();
+  await verifyAlteredShareRollForwardStaysInert();
   await verifyNativeTreasuryUnitVariants();
   for(const [label,before,after,error] of probes){
     const mutant=viewer.replace(before,after);
@@ -1238,4 +1282,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (31 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 9 Treasury unit variants).':'.'));
+  +(options['self-test']?' (31 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations and 9 Treasury unit variants).':'.'));

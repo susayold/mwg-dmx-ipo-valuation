@@ -124,7 +124,7 @@ function sourceRegisterLink(sheet,addr,val,row){
   return {href:url.href,document:row.find(cell=>cell[0]==='D'+number)?.[1]};
  }catch{return null;}
 }
-// Trace only this workbook's simple source-cell pulls, not general Excel dependencies.
+// Trace only this workbook's simple source-cell pulls and the exact outstanding-share boundary.
 function setDirectSavedInput(formula,selectedAddress=''){
  const trace=byId('direct-saved-input');
  trace.hidden=true;trace.replaceChildren();
@@ -141,6 +141,29 @@ function setDirectSavedInput(formula,selectedAddress=''){
    trace.append('Exact filing page: ',a);trace.hidden=false;return;
   }
  }
+ if(grid.dataset.book==='evidence'&&currentSheet==='Checks'&&selectedAddress==='C20'&&
+    formula==="='Sources'!C53+'Sources'!C9-'Sources'!C52"){
+  const lookup=(sheet,number)=>data.sheets.find(s=>s.name===sheet)?.rows.find(r=>r[0]===number)?.[1];
+  const check=lookup('Checks',20);
+  const inputs=[
+   [53,'Pre-IPO reported shares','NOTES','Note 23.2 opening'],
+   [9,'New shares actually allocated','IPO','Actual, not maximum offered'],
+   [52,'Post-IPO shares at 30 Sep','NOTES','Note 23.2, outstanding, not fully diluted'],
+  ];
+  const field=(row,address)=>row?.find(c=>c[0]===address)?.[1];
+  if(field(check,'B20')!=='Shares roll-forward (shares)'||field(check,'E20')!=='Outstanding shares, not diluted'||
+     !inputs.every(([number,label,role,basis])=>{
+      const row=lookup('Sources',number), cell=row?.find(c=>c[0]==='C'+number);
+      return cell?.[1]&&!cell[2]&&field(row,'B'+number)===label&&field(row,'E'+number)==='shares'&&
+       field(row,'F'+number)===role&&field(row,'G'+number)===basis;
+     }))return;
+  trace.append('Saved outstanding-share inputs (not diluted; no recalculation): ');
+  inputs.forEach(([number,label],index)=>{
+   if(index)trace.append(' · ');
+   addLink('Sources','C'+number,'Sources!C'+number+' · '+label);
+  });
+  trace.hidden=false;return;
+ }
  const ref=/^='(Sources|Filed Inputs)'!(\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6})(?:\/1000000000)?$/.exec(formula??'');
  const treasury=grid.dataset.book==='treasury';
  if(!ref||ref[1]!== (treasury?'Filed Inputs':'Sources'))return;
@@ -148,14 +171,14 @@ function setDirectSavedInput(formula,selectedAddress=''){
  const row=sheet?.rows.find(r=>r[0]===number)?.[1], cell=row?.find(c=>c[0]===address);
  if(!cell||cell[1]===''||cell[2])return;
  const field=(cells,address)=>cells.find(c=>c[0]===address)?.[1];
- function addLink(target,label){
-  const a=document.createElement('a');a.href=workbookCellHref(sheet.name,target);a.textContent=label;
+ function addLink(sheetName,target,label){
+  const a=document.createElement('a');a.href=workbookCellHref(sheetName,target);a.textContent=label;
   a.addEventListener('click',rememberInputDeparture);
   trace.append(a);
  }
  const label=field(row,'B'+number);
  trace.append('Direct saved input (no recalculation): ');
- addLink(address,sheet.name+'!'+address+(label?' · '+label:''));
+ addLink(sheet.name,address,sheet.name+'!'+address+(label?' · '+label:''));
  if(treasury){
   const role=field(row,'D'+number);
   if(role&&field(row,'E'+number))trace.append(' · '+role+'; filing link in column E.');
@@ -164,7 +187,7 @@ function setDirectSavedInput(formula,selectedAddress=''){
   const register=role&&sheet.rows.filter(([n,c])=>n>=59&&n<=80&&field(c,'B'+n)===role);
   if(register?.length===1){
    const [n,c]=register[0], mark='E'+n, source=sourceRegisterLink(sheet.name,mark,field(c,mark),c);
-   if(source?.document){trace.append(' · Source register: ');addLink(mark,role+' · '+source.document);}
+   if(source?.document){trace.append(' · Source register: ');addLink(sheet.name,mark,role+' · '+source.document);}
   }
  }
  trace.hidden=false;
