@@ -239,6 +239,7 @@ async function showBook(mode,requested,address,issue=''){
  tab(initial<0?0:initial);
  if(initial>=0&&/^[A-Z]{1,3}[1-9][0-9]{0,6}$/.test(address))choose(cells.find(td=>td.dataset.addr===address),false,true);
  openedSheet=currentSheet;openedAddress=sel?.dataset.addr??'';
+ restoreProofReturn();
 }
 tabs.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const b=[...tabs.children],i=b.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?b.length-1:(i+(e.key==='ArrowLeft'?-1:1)+b.length)%b.length;b[n].click();b[n].focus();};
 grid.addEventListener('click',e=>choose(e.target.closest('td')));
@@ -293,10 +294,38 @@ function rememberDepartingSelection(from){
  if(address)prior.searchParams.set('cell',address);else prior.searchParams.delete('cell');
  history.replaceState(history.state,'',prior);
 }
+function takeProofReturn(){
+ const state=history.state;
+ if(!state?.dmxProofReturn)return;
+ const {dmxProofReturn,...rest}=state;
+ try{history.replaceState(rest,'');}catch{}
+ return dmxProofReturn;
+}
+let coldProofReturn=window.performance?.getEntriesByType('navigation')[0]?.type==='back_forward'
+ ? takeProofReturn():null;
+function restoreProofReturn(){
+ const from=coldProofReturn;coldProofReturn=null;
+ if(!from||document.activeElement!==document.body||from.book!==grid.dataset.book||
+    from.sheet!==currentSheet||from.cell!==sel?.dataset.addr)return;
+ const link=[...byId('direct-saved-input').children].find(a=>a.href===from.href);
+ if(!link)return;
+ link.scrollIntoView({block:'nearest',inline:'nearest'});
+ link.focus({preventScroll:true});
+}
+// BFCache keeps native focus. Only an exact keyboard-activated proof needs cold recovery.
+window.addEventListener('pageshow',event=>{if(event.persisted)takeProofReturn();});
 function rememberInputDeparture(event){
  if(event.defaultPrevented||event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
  // Leave the anchor navigation native, including when local history writes are blocked.
- try{rememberDepartingSelection(location.href);}catch{}
+ try{
+  rememberDepartingSelection(location.href);
+  const link=event.currentTarget;
+  if(event.detail===0&&link===document.activeElement&&link?.href&&sel){
+   history.replaceState({...history.state,dmxProofReturn:{
+    book:grid.dataset.book,sheet:currentSheet,cell:sel.dataset.addr,href:link.href,
+   }},'');
+  }else takeProofReturn();
+ }catch{}
 }
 picker.addEventListener('change',()=>{const mode=picker.value;
  try{

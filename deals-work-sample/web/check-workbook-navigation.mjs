@@ -40,7 +40,7 @@ const savedTreasury={
   C34:{value:'33.53%',formula:'=IF($C$7="Ready",IF(C33<C31,C32+1,C32)/10000,"")'},
 };
 
-function openInlineViewer(html,url,clipboard='available',allowObjectURL=true){
+function openInlineViewer(html,url,clipboard='available',allowObjectURL=true,navigation={}){
   const body=html.match(/<script>([\s\S]+?)<\/script>/)?.[1];
   assert.ok(body,'Production inline viewer script missing');
   const packets=new Map([...html.matchAll(/<script id="([\w-]+)" type="application\/octet-stream">([^<]+)<\/script>/g)]
@@ -88,6 +88,10 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true){
     return nodes.get(id);
   };
   const document={title:'Filing workpaper',getElementById:n,createElement:tag=>new Element(tag)};
+  if(navigation.type){
+    document.body=n('body');
+    document.activeElement=n(navigation.focus??'body');
+  }
   const location={href:url.href,search:url.search};
   let manualFormula='';
   const routeEvents=new Map(), stack=[url.href];
@@ -95,10 +99,16 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true){
   const window={
     addEventListener(name,handler){routeEvents.set(name,handler);},
     getSelection(){return {selectAllChildren(node){manualFormula=node.textContent;}};},
+    performance:{getEntriesByType(){return navigation.type?[{type:navigation.type}]:[];}},
   };
   function updateLocation(next){const u=new URL(next);location.href=u.href;location.search=u.search;}
   const history={
-    replaceState(_state,_title,next){stack[position]=next.href;updateLocation(next);},
+    state:navigation.state,
+    replaceState(state,_title,next){
+      this.state=state;
+      if(next===undefined)return;
+      stack[position]=next.href;updateLocation(next);
+    },
     pushState(_state,_title,next){stack.splice(++position,Infinity,next.href);updateLocation(next);},
   };
   function travel(delta){
@@ -132,7 +142,7 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true){
     assert.equal(n('active').textContent,label,'Viewer rendered wrong sheet');
   }
   return {
-    n,cell,loaded,copies,downloaded,blobs,location,travel,resolveClipboard:()=>release(),
+    n,cell,loaded,copies,downloaded,blobs,location,travel,history,resolveClipboard:()=>release(),
     get focused(){return document.activeElement;},
     get manualFormula(){return manualFormula;},
     async settleDecodes(){await Promise.allSettled(decodes);await setImmediate();},
@@ -790,6 +800,45 @@ async function verifyNativeTreasuryUnitVariants(){
     assert.equal(ui.n('saved-display').textContent,expected,'Treasury unit handling for '+cell+' '+String(v));
   }
 }
+async function verifyColdProofFocus(html){
+  const url=new URL('?sheet=Cash%20and%20Debt&cell=C12&review=note5#grid',entry);
+  const open=(type='navigate',state={review:'keep'},focus='body')=>
+    openInlineViewer(html,url,'available',true,{type,state,focus});
+  const links=ui=>ui.n('direct-saved-input').children.filter(x=>x?.tag==='a');
+  const activate=(anchor,detail,patch={})=>{
+    anchor.focus();
+    anchor.events.click({button:0,defaultPrevented:false,currentTarget:anchor,detail,...patch});
+  };
+  for(const i of [0,1]){
+    const source=open();
+    await source.loaded('Cash and Debt · 3 / 7');
+    const link=links(source)[i];
+    assert.ok(link&&link.href.endsWith(i===0?'cell=C21':'cell=E68'),'Both exact Note 5 proof links exist');
+    activate(link,1);
+    assert.equal(source.history.state.dmxProofReturn,undefined,'Pointer proof does not create a keyboard return');
+    activate(link,0,{ctrlKey:true});
+    assert.equal(source.history.state.dmxProofReturn,undefined,'Modified key activation does not create a return');
+    activate(link,0);
+    const state=source.history.state;
+    assert.equal(state.dmxProofReturn?.href,link.href,'Only exact keyboard proof records its return anchor');
+    assert.equal(source.location.href,url.href,'Recording focus must not rewrite the current URL');
+    assert.equal(state.review,'keep','Existing history state survives');
+    const returned=open('back_forward',state);
+    await returned.loaded('Cash and Debt · 3 / 7');
+    assert.equal(returned.focused,links(returned)[i],'Exact cold Back restores the initiating proof anchor');
+    assert.equal(returned.n('address').textContent,'C12');
+    assert.equal(returned.history.state.dmxProofReturn,undefined,'A return marker is consumed once');
+    assert.equal(returned.history.state.review,'keep');
+    for(const [type,marker,focus] of [
+      ['navigate',state,'body'],['reload',state,'body'],['back_forward',state,'find'],
+      ['back_forward',{dmxProofReturn:{...state.dmxProofReturn,cell:'C11'}},'body'],
+    ]){
+      const other=open(type,marker,focus);
+      await other.loaded('Cash and Debt · 3 / 7');
+      assert.equal(other.focused,other.n(focus),'A direct/reload/stale route or user focus must not be hijacked');
+    }
+  }
+}
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -894,6 +943,7 @@ async function verify(html){
   await verifySourceMeasureUnits(html);
   await verifyReturnFromWorksheet(html);
   await verifyDepartureThroughSavedInput(html);
+  await verifyColdProofFocus(html);
 }
 
 await verify(viewer);
@@ -982,6 +1032,7 @@ const probes=[
     'href="https://case.invalid/guide"',/Filing mode must link to the bundled source briefing/],
   ['wrong filing fallback','id="download" href="../'+evidenceFile+'"','id="download" href="../'+treasuryFile+'"',/Filing archive download target/],
   ['duplicate embedded and archive downloads','  event.preventDefault();\n }catch{/* Leave the archive','  /* Do not cancel */\n }catch{/* Leave the archive',/Embedded download must not also trigger/],
+  ['lost cold keyboard return'," link.focus({preventScroll:true});\n}\n// BFCache"," /* no cold focus */\n}\n// BFCache",/Exact cold Back restores the initiating proof anchor/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
 ];
@@ -996,5 +1047,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (24 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source and cold return focus, exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (25 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
