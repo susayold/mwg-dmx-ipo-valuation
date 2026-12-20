@@ -280,8 +280,13 @@ byId('download').onclick=event=>{
 };
 function openSavedLocation(){
  const view=new URLSearchParams(location.search);
- const mode=view.get('book')==='treasury'?'treasury':'evidence';
- if(view.getAll('book').length>1){showBook(null,null,'','This link repeats the workbook. No saved workbook or cell was selected.');return;}
+ const scopes=view.getAll('book');
+ if(scopes.length>1){showBook(null,null,'','This link repeats the workbook. No saved workbook or cell was selected.');return;}
+ const [scope]=scopes;
+ if(scope!==undefined&&scope!=='evidence'&&scope!=='treasury'){
+   showBook(null,null,'','This link names an unsupported workbook. No saved workbook or cell was selected.');return;
+ }
+ const mode=scope==='treasury'?'treasury':'evidence';
  if(view.getAll('sheet').length>1||view.getAll('cell').length>1){showBook(mode,null,'','This link repeats the worksheet or cell. No saved cell was selected.');return;}
  showBook(mode,view.get('sheet'),(view.get('cell')||'').trim().toUpperCase());
 }

@@ -494,10 +494,10 @@ async function verifyWorksheetNames(html){
 }
 
 async function verifyAmbiguousCitations(html){
-  async function blocked(url,book,view=openInlineViewer(html,url)){
+  async function blocked(url,book,view=openInlineViewer(html,url),reason=/This link repeats/){
     await view.settleDecodes();
     assert.equal(view.n('citation-issue').hidden,false,'Ambiguous citation must show the specific warning');
-    assert.match(view.n('citation-issue-text').textContent,/This link repeats/);
+    assert.match(view.n('citation-issue-text').textContent,reason);
     assert.equal(view.n('active').textContent,'Saved citation not opened','Invalid route cannot label a substitute worksheet');
     assert.equal(view.n('book-mode').value,book??'','Ambiguous workbook must not pick an arbitrary download');
     assert.equal(view.n('book-picker').hidden,book===null);
@@ -539,6 +539,26 @@ async function verifyAmbiguousCitations(html){
   assert.equal(ui.travel(1),true);
   await ui.loaded('Review · 1 / 7');
   noSelection(ui);
+
+  const unsupported=/This link names an unsupported workbook/;
+  for(const scope of ['book=treasur','book=treasury%20','book=TREASURY','book=filing','book=','book']){
+    const url=new URL('?'+scope+'&sheet=Cash%20and%20Debt&cell=C12&tag=p&tag=q#grid',entry);
+    await blocked(url,null,undefined,unsupported);
+  }
+
+  for(const scope of ['','book=evidence&']){
+    const route=new URL('?'+scope+'sheet=Cash%20and%20Debt&cell=C12',entry);
+    const filing=openInlineViewer(html,route);
+    await filing.loaded('Cash and Debt · 3 / 7');
+    assert.equal(filing.n('citation-issue').hidden,true);
+    expectCell(filing,{file:evidenceFile,sheet:'Cash and Debt',cell:'C12',value:'22,380.764',
+      formula:"='Sources'!C21/1000000000",path:'./dmx-workbook.html?sheet=Cash%20and%20Debt&cell=C12'});
+    assert.equal(filing.location.href,route.href,'An explicit valid filing scope is not rewritten');
+  }
+  const treasury=openInlineViewer(html,new URL('?book=treasury&sheet=Treasury%20Stress&cell=C34',entry));
+  await treasury.loaded('Treasury Stress · 1 / 2');
+  expectCell(treasury,{...savedTreasury.C34,file:treasuryFile,sheet:'Treasury Stress',cell:'C34',
+    path:'./dmx-workbook.html?book=treasury&sheet=Treasury%20Stress&cell=C34'});
 }
 
 async function verifySourceMeasureUnits(html){
@@ -1012,7 +1032,7 @@ const probes=[
   ['copy wrong formula text',"await navigator.clipboard.writeText(formula)","await navigator.clipboard.writeText(sel.dataset.val)",/Formula copy must preserve/],
   ['missing manual formula selection','selection.selectAllChildren(bar);','selection.selectAllChildren(status);',/Manual fallback must select/],
   ['lost departing selection','history.replaceState(history.state,\'\',prior);','/* no departing selection */',/Back must restore the last reviewed sheet/],
-  ['conflicting workbook selects a fallback',"if(view.getAll('book').length>1)","if(false)",/Ambiguous citation must show the specific warning|Ambiguous workbook must not pick an arbitrary download/],
+  ['conflicting workbook selects a fallback',"if(scopes.length>1)","if(false)",/Ambiguous citation must show the specific warning|Ambiguous workbook must not pick an arbitrary download/],
   ['ambiguous worksheet renders a default grid',"if(issue)return;","if(ambiguousBook)return;",/Invalid route cannot label a substitute worksheet/],
   ['internal input loses its source selection',"a.addEventListener('click',rememberInputDeparture);",'',
     /Following an internal input must preserve the just-reviewed cell/],
@@ -1033,6 +1053,9 @@ const probes=[
   ['wrong filing fallback','id="download" href="../'+evidenceFile+'"','id="download" href="../'+treasuryFile+'"',/Filing archive download target/],
   ['duplicate embedded and archive downloads','  event.preventDefault();\n }catch{/* Leave the archive','  /* Do not cancel */\n }catch{/* Leave the archive',/Embedded download must not also trigger/],
   ['lost cold keyboard return'," link.focus({preventScroll:true});\n}\n// BFCache"," /* no cold focus */\n}\n// BFCache",/Exact cold Back restores the initiating proof anchor/],
+  ['unknown explicit workbook silently falls back',
+    "if(scope!==undefined&&scope!=='evidence'&&scope!=='treasury'){",
+    "if(false&&scope!==undefined&&scope!=='evidence'&&scope!=='treasury'){",/Ambiguous citation must show the specific warning/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
 ];
@@ -1047,5 +1070,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source and cold return focus, exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (25 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (26 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
