@@ -12,6 +12,8 @@
 
 The [payment-date test](web/dmx-treasury-stress.html) and [editable treasury workbook](DMX_Treasury_Stress.xlsx) use the same read-only September figures. In Excel, change the four scenario inputs in `Treasury Stress!C9:C12`. Try moving deposit eligibility from 35% to 20% in `C11` to turn modeled headroom of 331.058bn into a modeled gap of 3,026.057bn. Neither scenario changes the July valuation or confirms a payment date.
 
+**Power BI draft (Windows Desktop):** The [report handoff and acceptance checklist](powerbi/README.md) cover cash conversion and the two liquidity comparison bases. Use the full draft ZIP for the Power BI project; it is separate from the browser preview. Native opening, refresh and visual acceptance are not yet verified.
+
 ### Verify locally (optional)
 
 From the repository root, run these read-only checks with Node.js 24 and Python 3. No packages or local server are needed.
