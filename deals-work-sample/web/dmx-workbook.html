@@ -95,7 +95,8 @@ function setSavedDisplay(td){
   td.dataset.val==='–'&&td.dataset.formula==='=IF(ABS(C9-C32)<0.000001,0,"Check cash tie")';
  field.hidden=!hasFormula&&!unit;
  field.textContent=[hasFormula?'Saved display: '+(td.dataset.val===''?'(no displayed value)':td.dataset.val):'',
-  cashTieZero?'Saved numeric value: 0':'',unit?'Unit: '+unit:''].filter(Boolean).join(' · ');
+  cashTieZero?'Saved numeric value: 0':'',unit?'Unit: '+unit:'',
+  td?.dataset.period?'Period: '+td.dataset.period:''].filter(Boolean).join(' · ');
 }
 byId('focus-selected').addEventListener('click',()=>{
  if(!sel)return;
@@ -188,6 +189,13 @@ if(row[2])tr.style.height=row[2]+'px';
   ?row[1].find(cell=>cell[0]==='E'+row[0])?.[1]:'';
 row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,link]=cell;td.dataset.addr=addr;td.dataset.val=val;td.dataset.formula=f;td.textContent=val;td.tabIndex=0;
   if(sourceUnit&&val&&(addr==='C'+row[0]||addr==='D'+row[0]))td.dataset.unit=sourceUnit;
+  // These two alternate-period handoffs use distinct signed scopes within the same filing.
+  if(sourceUnit==='VND'&&val&&!f){
+   if(addr==='D42'&&row[1].some(c=>c[0]==='F42'&&c[1]==='CF-OP')&&
+      row[1].some(c=>c[0]==='B42'&&c[1]==='Payables cash effect (CFS 11)'))td.dataset.period='9M 2025 comparative cash flow';
+   if(addr==='D49'&&row[1].some(c=>c[0]==='F49'&&c[1]==='BS-L')&&
+      row[1].some(c=>c[0]==='B49'&&c[1]==='Trade payables, BS 311'))td.dataset.period='2026 opening balance (not cash flow)';
+  }
   // Preserve the native scales on the editable floor and its linked saved proof.
   if(grid.dataset.book==='treasury'&&sheet.name==='Treasury Stress'&&val){
    if(addr==='C12'&&row[1].some(c=>c[0]==='B12'&&c[1]==='Minimum operating cash (VND bn)'))td.dataset.unit='VND bn';

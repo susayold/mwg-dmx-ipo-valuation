@@ -914,6 +914,19 @@ async function verifyCashTieZero(html){
   await other.loaded('Checks · 7 / 7');
   assert.doesNotMatch(other.n('saved-display').textContent,/Saved numeric value/);
 }
+async function verifyAlternateSourcePeriods(html){
+  for(const [cell,value,display] of [
+    ['D42','5,598,412,163,235','Unit: VND · Period: 9M 2025 comparative cash flow'],
+    ['D49','9,701,594,456,166','Unit: VND · Period: 2026 opening balance (not cash flow)'],
+    ['D21','14,052,217,186,323','Unit: VND'],
+    ['C42','3,062,601,350,266','Unit: VND'],
+  ]){
+    const ui=openInlineViewer(html,new URL('?sheet=Sources&cell='+cell,entry));
+    await ui.loaded('Sources · 6 / 7');
+    expectCell(ui,{file:evidenceFile,sheet:'Sources',cell,value,path:'./dmx-workbook.html?sheet=Sources&cell='+cell});
+    assert.equal(ui.n('saved-display').textContent,display,'Only the two verified alternate source periods are explicit');
+  }
+}
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -1021,6 +1034,7 @@ async function verify(html){
   await verifyColdProofFocus(html);
   await verifyWorksheetArrows(html);
   await verifyCashTieZero(html);
+  await verifyAlternateSourcePeriods(html);
 }
 
 await verify(viewer);
@@ -1117,6 +1131,7 @@ const probes=[
     "if(next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",
     "if(false&&next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",/Arrow selects an adjacent saved cell/],
   ['lost pinned accounting zero note',"cashTieZero?'Saved numeric value: 0':'","false?'Saved numeric value: 0':'",/Only the pinned cash-tie zero/],
+  ['lost alternate source period',"td?.dataset.period?'Period: '","false?'Period: '",/Only the two verified alternate source periods/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
 ];
@@ -1132,4 +1147,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (28 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
+  +(options['self-test']?' (29 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
