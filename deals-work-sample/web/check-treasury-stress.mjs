@@ -106,17 +106,41 @@ const nodes=Object.fromEntries([...page.matchAll(/\bid="([\w-]+)"/g)].map(([,id]
   addEventListener(name,run){this.events[name]=run;},setAttribute(k,v){this.attrs[k]=v;},
   removeAttribute(k){delete this.attrs[k];},focus(){this.focused=true;},
 }]));
-vm.runInNewContext(model+'\n'+script('treasury-ui'),{document:{getElementById:id=>nodes[id]}},{timeout:1000});
+const pageEvents={},tasks=[];
+vm.runInNewContext(model+'\n'+script('treasury-ui'),{
+  document:{getElementById:id=>nodes[id]},
+  window:{addEventListener(name,handler){pageEvents[name]=handler;}},
+  setTimeout(handler,delay){assert.equal(delay,0);tasks.push(handler);},
+},{timeout:1000});
+const browserReturn=persisted=>pageEvents.pageshow?.({persisted});
+const flush=()=>{while(tasks.length)tasks.shift()();};
 assert.equal(nodes.calculator.hidden,false);
 assert.equal(nodes.headroom.textContent,'331.058 VND bn');
 assert.equal(nodes.result.dataset.state,'surplus');
+browserReturn(false);
+nodes.horizon.value='90'; // The browser restores the native select after pageshow, with no change event.
+flush();
+assert.equal(nodes['result-body'].hidden,true,'History-restored horizon must not show a result from another date');
+assert.equal(nodes.headroom.hidden,true);
+assert.equal(nodes['result-title'].textContent,'Inputs changed');
+const submit=()=>nodes['scenario-form'].events.submit({preventDefault(){}});
+submit();
+assert.match(nodes['result-description'].textContent,/29 December 2026/);
+browserReturn(false);
+nodes.horizon.value='60';
+nodes.horizon.events.change();
+submit(); // A deliberate run before the deferred history check must win.
+flush();
+assert.equal(nodes['result-body'].hidden,false);
+assert.match(nodes['result-description'].textContent,/29 November 2026/);
+browserReturn(true);flush();
+assert.equal(nodes['result-body'].hidden,false,'An already current BFCache result must stay visible');
 nodes['case-stress'].events.click();
 assert.equal(nodes.result.dataset.state,'gap');
 assert.equal(nodes.headroom.textContent,'3,026.057 VND bn');
 nodes.eligible.value='';nodes.eligible.events.input();
 assert.equal(nodes['result-body'].hidden,true);
 assert.equal(nodes['result-title'].textContent,'Inputs changed');
-const submit=()=>nodes['scenario-form'].events.submit({preventDefault(){}});
 submit();
 assert.equal(nodes.eligible.attrs['aria-invalid'],'true');
 assert.equal(nodes.eligible.focused,true);
@@ -127,4 +151,4 @@ assert.equal(nodes['result-body'].hidden,false);
 assert.match(nodes['result-description'].textContent,/29 November 2026/);
 assert.equal(nodes['out-eligible'].textContent,'0.000');
 assert.equal(nodes['out-net'].textContent,'-7,502.210');
-console.log(`PASS: 3 filed balances and Excel links; ${thresholdChecks} break-even boundary pairs; 13 invalid inputs; UI stale-result, gap and recovery checks.`);
+console.log(`PASS: 3 filed balances and Excel links; ${thresholdChecks} break-even boundary pairs; 13 invalid inputs; UI stale-result, history-horizon, gap and recovery checks.`);

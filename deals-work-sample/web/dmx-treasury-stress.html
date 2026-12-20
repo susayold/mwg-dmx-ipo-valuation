@@ -89,14 +89,18 @@ const DMXTreasury = (() => {
   const fmt=v=>v!==0n&&absolute(v)<500000n?(v<0n?'−':'')+'<0.001':number.format(Number(v)/1e9);
   const result=$('result'), fields=Object.fromEntries(keys.map(key=>[key,$(key)]));
   if(!result||keys.some(key=>!fields[key]))return;
+  const visibleInputs=()=>Object.fromEntries(keys.map(key=>[key,fields[key].value]));
+  let renderedInputs=null;
   const resetErrors=()=>keys.forEach(key=>{fields[key].removeAttribute('aria-invalid');$(key+'-error').hidden=true;});
   const clearResult=(title,message,state)=>{
+    renderedInputs=null;
     result.dataset.state=state;$('headroom').hidden=true;$('result-body').hidden=true;
     $('result-title').textContent=title;$('result-description').textContent=message;
   };
   const run=()=>{
     resetErrors();
-    const parsed=DMXTreasury.parse(Object.fromEntries(keys.map(key=>[key,fields[key].value])));
+    const inputs=visibleInputs();
+    const parsed=DMXTreasury.parse(inputs);
     if(parsed.errors){
       clearResult('Scenario not run','Correct the highlighted fields. Blank and invalid values are not treated as zero.','pending');
       for(const [key,message] of Object.entries(parsed.errors)){
@@ -112,10 +116,15 @@ const DMXTreasury = (() => {
     for(const [id,amount] of [['out-cash',data.cash],['out-eligible',data.deposits],['out-due',data.maturities],['out-reserve',data.floor],['out-net',value]])$(id).textContent=fmt(amount);
     $('threshold').textContent=fmt(data.minimum)+' VND bn · '+percent.format(Number(data.minimumBps)/100)+'% of filed time deposits (rate rounded up).';
     $('next-check').textContent=!data.possible?'Even 100% deposit eligibility would not cover this scenario. Review the projected obligation and alternative funding; do not credit the excluded assets without evidence.':data.minimum===0n?'Under these assumptions, this scenario does not require time deposits. Verify actual available cash and payment dates anyway.':'Confirm this amount with bank maturity schedules, pledge releases and value dates; confirm modeled debt against lender schedules.';
+    renderedInputs=inputs;
     $('result-body').hidden=false;
   };
   const dirty=()=>{resetErrors();clearResult('Inputs changed','Run the scenario to show a result based on the current inputs.','pending');};
   keys.forEach(key=>fields[key].addEventListener(key==='horizon'?'change':'input',dirty));
+  // A cold return can restore native controls after the default calculation without a change event.
+  window.addEventListener('pageshow',()=>setTimeout(()=>{
+    if(renderedInputs&&keys.some(key=>fields[key].value!==renderedInputs[key]))dirty();
+  },0));
   $('scenario-form').addEventListener('submit',e=>{e.preventDefault();run();});
   const preset=(due,eligible,reserve)=>{Object.entries({horizon:'30',due,eligible,reserve}).forEach(([key,value])=>fields[key].value=value);run();};
   $('case-example').addEventListener('click',()=>preset('50','35','2000'));
