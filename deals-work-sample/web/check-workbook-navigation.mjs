@@ -87,9 +87,13 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true){
   };
   const document={title:'Filing workpaper',getElementById:n,createElement:tag=>new Element(tag)};
   const location={href:url.href,search:url.search};
+  let manualFormula='';
   const routeEvents=new Map(), stack=[url.href];
   let position=0;
-  const window={addEventListener(name,handler){routeEvents.set(name,handler);}};
+  const window={
+    addEventListener(name,handler){routeEvents.set(name,handler);},
+    getSelection(){return {selectAllChildren(node){manualFormula=node.textContent;}};},
+  };
   function updateLocation(next){const u=new URL(next);location.href=u.href;location.search=u.search;}
   const history={
     replaceState(_state,_title,next){stack[position]=next.href;updateLocation(next);},
@@ -128,11 +132,13 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true){
   return {
     n,cell,loaded,copies,downloaded,blobs,location,travel,resolveClipboard:()=>release(),
     get focused(){return document.activeElement;},
+    get manualFormula(){return manualFormula;},
     async settleDecodes(){await Promise.allSettled(decodes);await setImmediate();},
     switchBook(book){const select=n('book-mode');select.value=book;select.events.change();},
     tab(index){n('tabs').children[index].click();},
     clickCell(addr){n('grid').events.click({target:{closest:tag=>tag==='td'?cell(addr):null}});},
     copy(){return n('copy-reference').events.click();},
+    copyFormula(){return n('copy-formula').events.click();},
   };
 }
 
@@ -309,6 +315,47 @@ async function verifyFilingDownloadFallback(html){
   }
 }
 
+async function verifyFormulaCopy(html){
+  assert.ok(html.includes('<button type="button" id="copy-formula" hidden>Copy formula</button>'),
+    'A separate formula copy control must not alias the Excel reference');
+  const spec=new URL('?book=treasury&sheet=Treasury%20Stress&cell=C7',entry);
+  const exact=`=IF(COUNT('Filed Inputs'!C6,'Filed Inputs'!C8:C10)<>4,"Sources missing",IF('Filed Inputs'!C9<=0,"Invalid sources",IF(COUNTBLANK(C9:C12)>0,"Missing input",IF(COUNT(C9:C12)<>4,"Invalid input",IF(AND(OR(C9=30,C9=60,C9=90),C10>=0,C10<=1,C10=ROUND(C10,4),C11>=0,C11<=1,C11=ROUND(C11,4),C12>=0,C12<=100000,C12=ROUND(C12,3)),"Ready","Invalid input")))))`;
+  assert.equal(exact.length,346);
+  const ok=openInlineViewer(html,spec);
+  await ok.loaded('Treasury Stress · 1 / 2');
+  assert.equal(ok.n('saved-display').textContent,'Saved display: Ready');
+  assert.equal(ok.n('copy-formula').hidden,false);
+  await ok.copyFormula();
+  assert.deepEqual(ok.copies,[exact],'Formula copy must preserve the full native string, not a reference or cached value');
+  assert.equal(ok.n('reference-status').textContent,'Formula copied.');
+  await ok.copy();
+  assert.deepEqual(ok.copies,[exact,cite(treasuryFile,'Treasury Stress','C7')]);
+  ok.clickCell('C9');
+  assert.equal(ok.n('copy-formula').hidden,true,'Raw value must not be offered as a formula');
+  await ok.copyFormula();
+  assert.equal(ok.copies.length,2);
+  ok.clickCell('D9');
+  assert.equal(ok.n('copy-formula').hidden,true,'A blank cell has no formula to copy');
+  ok.tab(1);
+  assert.equal(ok.n('copy-formula').hidden,true,'Changing sheets must clear the old formula action');
+
+  for(const mode of ['unavailable','denied']){
+    const manual=openInlineViewer(html,spec,mode);
+    await manual.loaded('Treasury Stress · 1 / 2');
+    await manual.copyFormula();
+    assert.equal(manual.focused,manual.n('formula'));
+    assert.equal(manual.manualFormula,exact,'Manual fallback must select the same complete formula');
+  }
+  const pending=openInlineViewer(html,spec,'pending');
+  await pending.loaded('Treasury Stress · 1 / 2');
+  const old=pending.copyFormula();
+  pending.tab(1);
+  pending.resolveClipboard();
+  await old;
+  assert.equal(pending.n('copy-formula').hidden,true);
+  assert.equal(pending.n('reference-status').textContent,'','Completed clipboard write must not announce the old formula on a new sheet');
+}
+
 async function verify(html){
   verifyPublicDownloadTargets(html);
   await verifyFilingDownloadFallback(html);
@@ -405,6 +452,7 @@ async function verify(html){
   noSelection(mismatched);
   await verifyCitationHistory(html);
   await verifySelectedCellFocus(html);
+  await verifyFormulaCopy(html);
 }
 
 await verify(viewer);
@@ -443,6 +491,8 @@ const probes=[
   ['missing URL restore', "window.addEventListener('popstate',openSavedLocation);", '', /Viewer rendered wrong sheet/],
   ['inaccessible focus control','<button type="button" id="focus-selected">','<span id="focus-selected">',/Selected-cell focus control must be a native keyboard button/],
   ['focus misses the filing link',"sel.querySelector('a[href]')??sel",'sel',/A selected source must focus the actual PDF link/],
+  ['copy wrong formula text',"await navigator.clipboard.writeText(formula)","await navigator.clipboard.writeText(sel.dataset.val)",/Formula copy must preserve/],
+  ['missing manual formula selection','selection.selectAllChildren(bar);','selection.selectAllChildren(status);',/Manual fallback must select/],
   ['wrong filing fallback','id="download" href="../'+evidenceFile+'"','id="download" href="../'+treasuryFile+'"',/Filing archive download target/],
   ['duplicate embedded and archive downloads','  event.preventDefault();\n }catch{/* Leave the archive','  /* Do not cancel */\n }catch{/* Leave the archive',/Embedded download must not also trigger/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
@@ -456,5 +506,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history/clipboard, keyboard cell/source focus, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (10 regression probes and 9 rejected source URLs).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history/clipboard, keyboard cell/source focus and exact formula copy, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (12 regression probes and 9 rejected source URLs).':'.'));
