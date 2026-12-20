@@ -954,6 +954,52 @@ async function verifyCashTieZero(html){
   await other.loaded('Checks · 7 / 7');
   assert.doesNotMatch(other.n('saved-display').textContent,/Saved numeric value/);
 }
+async function verifyWholeVndFind(html){
+  const filing=openInlineViewer(html,new URL('?sheet=Sources',entry));
+  const treasury=openInlineViewer(html,new URL('?book=treasury&sheet=Filed%20Inputs',entry));
+  await filing.loaded('Sources · 6 / 7');
+  await treasury.loaded('Filed Inputs · 2 / 2');
+  function search(ui,text){
+    const input=ui.n('find');
+    input.value=text;
+    input.events.input();
+    return ui.n('matches').textContent;
+  }
+  function enter(ui,address,display){
+    let prevented=false;
+    ui.n('find').events.keydown({key:'Enter',preventDefault(){prevented=true;}});
+    assert.equal(prevented,true);
+    assert.equal(ui.n('address').textContent,address);
+    assert.equal(ui.n('formula').textContent,display);
+  }
+  for(const [ui,cell] of [[filing,'C21'],[treasury,'C9']]){
+    const displayed='22,380,763,555,101';
+    assert.equal(search(ui,'22380763555101'),'1 match','Ungrouped whole-VND search must find the exact signed amount');
+    enter(ui,cell,displayed);
+    assert.equal(search(ui,displayed),'1 match','Grouped literal amount remains searchable');
+    enter(ui,cell,displayed);
+    for(const bad of ['2238076355510','22.380.763.555.101','22380763555.101','22380763555101%']){
+      assert.equal(search(ui,bad),'0 matches','Do not normalize prefixes, other grouping, scale or rates');
+      enter(ui,cell,displayed);
+    }
+  }
+  assert.equal(search(filing,'13315080000000'),'2 matches','Both identical June escrow inputs remain discoverable');
+  enter(filing,'C10','13,315,080,000,000');
+  enter(filing,'C18','13,315,080,000,000');
+  enter(filing,'C10','13,315,080,000,000');
+  assert.equal(search(filing,'2040328511069'),'0 matches','An unsigned amount must not match a signed outflow');
+  assert.equal(search(filing,'-2040328511069'),'1 match','Search preserves the numeric sign of an accounting display');
+  enter(filing,'C45','(2,040,328,511,069)');
+  assert.match(search(filing,'C21'),/^[1-9]/);
+  enter(filing,'C21','22,380,763,555,101');
+  assert.match(search(filing,'short-term time deposits'),/^[1-9]/,'Existing free-text search remains');
+  enter(filing,'B21','Short-term time deposits');
+  filing.tab(2);
+  await filing.loaded('Cash and Debt · 3 / 7');
+  assert.equal(search(filing,'22380763555101'),'0 matches','Never cross the selected sheet or reinterpret VND bn');
+  assert.equal(filing.n('address').textContent,'Cell');
+}
+
 async function verifyAlternateSourcePeriods(html){
   for(const [cell,value,display] of [
     ['D42','5,598,412,163,235','Unit: VND · Period: 9M 2025 comparative cash flow'],
@@ -1075,6 +1121,7 @@ async function verify(html){
   await verifyWorksheetArrows(html);
   await verifyCashTieZero(html);
   await verifyAlternateSourcePeriods(html);
+  await verifyWholeVndFind(html);
 }
 
 await verify(viewer);
@@ -1174,6 +1221,7 @@ const probes=[
     "if(next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",
     "if(false&&next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",/Arrow selects an adjacent saved cell/],
   ['lost pinned accounting zero note',"cashTieZero?'Saved numeric value: 0':'","false?'Saved numeric value: 0':'",/Only the pinned cash-tie zero/],
+  ['ungrouped signed amount is not searchable',"(wholeVnd&&exactWholeVnd(c,wholeVnd))","false",/Ungrouped whole-VND search/],
   ['lost alternate source period',"td?.dataset.period?'Period: '","false?'Period: '",/Only the two verified alternate source periods/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
@@ -1190,4 +1238,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (30 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 9 Treasury unit variants).':'.'));
+  +(options['self-test']?' (31 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 9 Treasury unit variants).':'.'));

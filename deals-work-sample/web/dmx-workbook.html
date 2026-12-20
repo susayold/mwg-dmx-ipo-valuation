@@ -210,6 +210,9 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
     td.dataset.unit='VND bn';
    }
   }
+ // The protected treasury input table gives these three saved amounts in whole VND.
+ if(grid.dataset.book==='treasury'&&sheet.name==='Filed Inputs'&&['C8','C9','C10'].includes(addr)&&
+    sheet.rows.some(([n,c])=>n===7&&c.some(x=>x[0]==='C7'&&x[1]==='VND')))td.dataset.findWholeVnd='true';
  if(grid.dataset.book==='treasury'&&!val&&!f){td.classList.add('empty');td.tabIndex=-1;}
  const source=grid.dataset.book==='evidence'?sourceRegisterLink(sheet.name,addr,val,row[1]):null;
  const filingCell=grid.dataset.book==='treasury'&&sheet.name==='Filed Inputs'?treasuryFilingCells.get(addr):null;
@@ -290,9 +293,22 @@ grid.addEventListener('keydown',e=>{
  }
  if(!e.target.closest('a')&&(e.key==='Enter'||e.key===' ')){const c=e.target.closest('td');if(c){e.preventDefault();choose(c);}}
 });
+// Only recognize equivalent ungrouped whole-VND proof, not dates, identifiers or other scales.
+function exactWholeVnd(cell,needle){
+ if(!(cell.dataset.unit==='VND'||cell.dataset.findWholeVnd==='true'))return false;
+ const display=cell.dataset.val;
+ const grouped=/^([−-]?)([1-9][0-9]{0,2}(?:,[0-9]{3})+)$/.exec(display);
+ const accounting=/^\(([1-9][0-9]{0,2}(?:,[0-9]{3})+)\)$/.exec(display);
+ const digits=grouped?.[2]??accounting?.[1];
+ if(!digits)return false;
+ const negative=Boolean(accounting||grouped?.[1]);
+ return (negative?'-':'')+digits.replaceAll(',','')===needle;
+}
 function update(){
  const v=find.value.trim().toLowerCase();
- matches=v?cells.filter(c=>(c.dataset.addr+' '+c.dataset.val+' '+c.dataset.formula).toLowerCase().includes(v)):[];
+ const wholeVnd=/^-?[1-9][0-9]{3,}$/.test(v)?v:'';
+ matches=v?cells.filter(c=>(c.dataset.addr+' '+c.dataset.val+' '+c.dataset.formula).toLowerCase().includes(v)||
+   (wholeVnd&&exactWholeVnd(c,wholeVnd))):[];
  // Exact cell addresses take precedence over formula and text mentions.
  const exact=matches.findIndex(c=>c.dataset.addr.toLowerCase()===v);
  if(exact>0)matches.unshift(...matches.splice(exact,1));
