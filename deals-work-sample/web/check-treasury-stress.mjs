@@ -45,7 +45,17 @@ const comparison=read('dmx-ipo-liquidity.html').match(/<section id="comparison">
 assert.match(comparison??'',/href="\.\/dmx-treasury-stress\.html#test-title"/);
 assert.match(page,/id="test-title"/);
 assert.match(page,/The workbook opens its saved example, not your edits here\./);
-for(const id of [5,7,25])assert.match(page,new RegExp(`82b2fe1d541c25fd1fa2e939988dc70f\\.pdf#page=${id}"`));
+const filingURL='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf';
+const signedFilingAnchors=[...page.matchAll(/<a\b([^>]*)>([^<]+)<\/a>/g)]
+  .map(([,attrs,label])=>({attrs,label,href:attrs.match(/\bhref="([^"]+)"/)?.[1]}))
+  .filter(a=>a.href?.startsWith(filingURL+'#page='));
+assert.deepEqual(signedFilingAnchors.map(a=>Number(new URL(a.href).hash.slice(6))).sort((a,b)=>a-b),[5,7,25],
+  'Keep the three exact signed physical PDF viewer pages');
+for(const {attrs,label} of signedFilingAnchors){
+  assert.match(attrs,/\btarget="_blank"/,'Signed filing proof must leave the active scenario open: '+label);
+  assert.match(attrs,/\brel="noopener noreferrer"/,'External filer must not receive an opener or referrer');
+  assert.match(label,/opens in a new tab/,'Announce the separate signed PDF tab in the visible link');
+}
 for(const from of ['deals-portfolio.html','dmx-ipo-liquidity.html'])assert.match(read(from),/href="\.\/dmx-treasury-stress\.html"/);
 assert.match(page,/<noscript>[\s\S]*?331\.058bn modeled headroom/);
 assert.match(page,/Keep the 13 July valuation frozen/);
