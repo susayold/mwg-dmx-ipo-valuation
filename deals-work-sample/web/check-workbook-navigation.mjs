@@ -170,6 +170,15 @@ function verifyPublicDownloadTargets(html){
   assert.equal(hash(readFileSync(resolve(base,'web',primary))),treasurySha,'Treasury exact binary');
   assert.equal(hash(readFileSync(resolve(base,evidenceFile))),evidenceSha,'Filing workpaper exact binary');
 }
+function verifyOfflineFilingBrief(html){
+  const header=html.split('<div id="evidence-mode">')[1]?.split('<div class="kpis">')[0]??'';
+  const local=hrefs(header).find(h=>h==='./dmx-ipo-liquidity.html#evidence');
+  assert.ok(local,'Filing mode must link to the bundled source briefing');
+  const archived=new URL('file:///extracted/DMX-draft/deals-work-sample/web/dmx-workbook.html?sheet=IPO%20Bridge&cell=C21');
+  const resolved=new URL(local,archived);
+  assert.equal(resolved.href,'file:///extracted/DMX-draft/deals-work-sample/web/dmx-ipo-liquidity.html#evidence');
+  assert.match(brief,/<section id="evidence">/,'Bundled briefing must contain the signed source section');
+}
 function documentLinks(html,file){
   const referer=new URL(file,entry);
   return hrefs(html).filter(h=>h.includes('dmx-workbook.html?')).map(h=>{
@@ -658,6 +667,7 @@ async function verifyDepartureThroughSavedInput(html){
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
+  verifyOfflineFilingBrief(html);
   await verifyFilingDownloadFallback(html);
   await verifySignedHandoffs(html);
   const asFiled=openInlineViewer(html,filingLink);
@@ -815,6 +825,8 @@ const probes=[
   ['untitled worksheet table',"table.setAttribute('aria-labelledby','active');",'',/Rendered worksheet table must reference its current heading/],
   ['stale worksheet panel label',"panel.setAttribute('aria-labelledby',tabs.children[i].id);","panel.setAttribute('aria-labelledby',tabs.children[0].id);",
     /Worksheet panel must be labelled by the current tab/],
+  ['filing briefing is network-only','href="./dmx-ipo-liquidity.html#evidence"',
+    'href="https://case.invalid/guide"',/Filing mode must link to the bundled source briefing/],
   ['wrong filing fallback','id="download" href="../'+evidenceFile+'"','id="download" href="../'+treasuryFile+'"',/Filing archive download target/],
   ['duplicate embedded and archive downloads','  event.preventDefault();\n }catch{/* Leave the archive','  /* Do not cancel */\n }catch{/* Leave the archive',/Embedded download must not also trigger/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
@@ -828,5 +840,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (23 regression probes and 9 rejected source URLs).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links and offline filing briefing, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (24 regression probes and 9 rejected source URLs).':'.'));
