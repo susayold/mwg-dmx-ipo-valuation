@@ -178,11 +178,16 @@ function update(){
 }
 find.addEventListener('input',update);find.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();byId('next').click();}});byId('next').onclick=()=>{if(!matches.length)return;idx=(idx+1)%matches.length;choose(matches[idx],false,true);byId('matches').textContent=(idx+1)+' of '+matches.length;};
 byId('download').onclick=()=>{const raw=atob(byId('book').textContent.trim()),bytes=Uint8Array.from(raw,x=>x.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),a=document.createElement('a');a.href=url;a.download=EVIDENCE_FILE;a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);};
+function openSavedLocation(){
+ const view=new URLSearchParams(location.search);
+ showBook(view.get('book')==='treasury'?'treasury':'evidence',view.get('sheet'),(view.get('cell')||'').trim().toUpperCase());
+}
 picker.addEventListener('change',()=>{const mode=picker.value;
- try{const url=new URL(location.href);if(mode==='treasury')url.searchParams.set('book','treasury');else url.searchParams.delete('book');url.searchParams.delete('sheet');url.searchParams.delete('cell');history.replaceState(null,'',url);}catch{/* Local file policies may disallow replacing the URL. */}
+ try{const url=new URL(location.href);if(mode==='treasury')url.searchParams.set('book','treasury');else url.searchParams.delete('book');url.searchParams.delete('sheet');url.searchParams.delete('cell');history.pushState(null,'',url);}catch{/* Local file policies may disallow updating the URL. */}
  showBook(mode,null,'');
 });
+// Keep the previous exact citation when switching saved workbooks.
+window.addEventListener('popstate',openSavedLocation);
 byId('book-picker').hidden=false;
-const view=new URLSearchParams(location.search);
-showBook(view.get('book')==='treasury'?'treasury':'evidence',view.get('sheet'),(view.get('cell')||'').trim().toUpperCase());
+openSavedLocation();
 </script></body></html>

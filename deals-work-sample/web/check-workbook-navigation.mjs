@@ -45,7 +45,7 @@ function openInlineViewer(html,url,clipboard='available'){
   assert.ok(body,'Production inline viewer script missing');
   const packets=new Map([...html.matchAll(/<script id="([\w-]+)" type="application\/octet-stream">([^<]+)<\/script>/g)]
     .map(([,id,encoded])=>[id,encoded]));
-  const nodes=new Map(), downloaded=[], blobs=new Map(), copies=[];
+  const nodes=new Map(), downloaded=[], blobs=new Map(), copies=[], decodes=[];
   let release;
 
   class Element {
@@ -77,7 +77,20 @@ function openInlineViewer(html,url,clipboard='available'){
   };
   const document={title:'Filing workpaper',getElementById:n,createElement:tag=>new Element(tag)};
   const location={href:url.href,search:url.search};
-  const history={replaceState(_state,_title,next){location.href=next.href;location.search=next.search;}};
+  const routeEvents=new Map(), stack=[url.href];
+  let position=0;
+  const window={addEventListener(name,handler){routeEvents.set(name,handler);}};
+  function updateLocation(next){const u=new URL(next);location.href=u.href;location.search=u.search;}
+  const history={
+    replaceState(_state,_title,next){stack[position]=next.href;updateLocation(next);},
+    pushState(_state,_title,next){stack.splice(++position,Infinity,next.href);updateLocation(next);},
+  };
+  function travel(delta){
+    const next=position+delta;
+    if(next<0||next>=stack.length)return false;
+    position=next;updateLocation(stack[position]);routeEvents.get('popstate')?.({state:null});
+    return true;
+  }
   class LocalURL extends URL {
     static createObjectURL(blob){const id='blob:test-'+blobs.size;blobs.set(id,blob);return id;}
     static revokeObjectURL(id){blobs.delete(id);}
@@ -87,8 +100,11 @@ function openInlineViewer(html,url,clipboard='available'){
     if(clipboard==='pending')await new Promise(done=>{release=done;});
     copies.push(value);
   }}};
-  vm.runInNewContext(body,{document,location,history,navigator,URL:LocalURL,URLSearchParams,
-    atob,Uint8Array,Blob,DecompressionStream,Response,setTimeout(){}},{timeout:2000});
+  class TrackedResponse extends Response {
+    json(){const decoded=super.json();decodes.push(decoded);return decoded;}
+  }
+  vm.runInNewContext(body,{document,window,location,history,navigator,URL:LocalURL,URLSearchParams,
+    atob,Uint8Array,Blob,DecompressionStream,Response:TrackedResponse,setTimeout(){}},{timeout:2000});
   const locate=(element,addr)=>element.dataset.addr===addr?element:element.children.map(x=>locate(x,addr)).find(Boolean);
   function cell(addr){const found=locate(n('grid'),addr);assert.ok(found,'Missing viewer cell '+addr);return found;}
   async function loaded(label){
@@ -97,7 +113,8 @@ function openInlineViewer(html,url,clipboard='available'){
     assert.equal(n('active').textContent,label,'Viewer rendered wrong sheet');
   }
   return {
-    n,cell,loaded,copies,downloaded,blobs,location,resolveClipboard:()=>release(),
+    n,cell,loaded,copies,downloaded,blobs,location,travel,resolveClipboard:()=>release(),
+    async settleDecodes(){await Promise.allSettled(decodes);await setImmediate();},
     switchBook(book){const select=n('book-mode');select.value=book;select.events.change();},
     tab(index){n('tabs').children[index].click();},
     clickCell(addr){n('grid').events.click({target:{closest:tag=>tag==='td'?cell(addr):null}});},
@@ -169,6 +186,48 @@ async function verifySignedHandoffs(html){
     await ui.loaded(proof.label);
     expectCell(ui,{file:evidenceFile,sheet:proof.sheet,cell:proof.cell,value:proof.value,formula:proof.formula,path});
   }
+}
+
+async function verifyCitationHistory(html){
+  const route=exampleLinks.find(u=>u.searchParams.get('cell')==='C34');
+  assert.ok(route,'Exact treasury threshold review link');
+  const url=new URL(route);
+  url.hash='grid';
+  const ui=openInlineViewer(html,url);
+  const expectThreshold=view=>expectCell(view,{...savedTreasury.C34,file:treasuryFile,
+    sheet:'Treasury Stress',cell:'C34',path:'./dmx-workbook.html?book=treasury&sheet=Treasury%20Stress&cell=C34'});
+  await ui.loaded('Treasury Stress · 1 / 2');
+  expectThreshold(ui);
+  const refresh=openInlineViewer(html,new URL(ui.location.href));
+  await refresh.loaded('Treasury Stress · 1 / 2');
+  expectThreshold(refresh);
+
+  ui.switchBook('evidence');
+  await ui.loaded('Review · 1 / 7');
+  noSelection(ui);
+  assert.equal(new URL(ui.location.href).hash,'#grid','Keep the page fragment on book switch');
+  assert.equal(ui.travel(-1),true,'Back must reach the original saved threshold citation');
+  await ui.loaded('Treasury Stress · 1 / 2');
+  assert.equal(ui.location.href,url.href,'History must keep the original exact URL');
+  expectThreshold(ui);
+
+  assert.equal(ui.travel(1),true,'Forward must reach the new workbook');
+  await ui.loaded('Review · 1 / 7');
+  noSelection(ui);
+  const forwardRefresh=openInlineViewer(html,new URL(ui.location.href));
+  await forwardRefresh.loaded('Review · 1 / 7');
+  noSelection(forwardRefresh);
+
+  const quick=openInlineViewer(html,url);
+  await quick.loaded('Treasury Stress · 1 / 2');
+  quick.switchBook('evidence'); // Start decoding the other workbook; do not await it.
+  assert.equal(quick.travel(-1),true);
+  assert.equal(quick.travel(1),true);
+  assert.equal(quick.travel(-1),true);
+  await quick.settleDecodes();
+  await quick.loaded('Treasury Stress · 1 / 2');
+  assert.equal(quick.location.href,url.href,'Rapid Back/Forward must retain the last chosen history entry');
+  expectThreshold(quick);
 }
 
 async function verify(html){
@@ -263,6 +322,7 @@ async function verify(html){
   const mismatched=openInlineViewer(html,new URL('?book=treasury&sheet=IPO%20Bridge&cell=C21',entry));
   await mismatched.loaded('Treasury Stress · 1 / 2');
   noSelection(mismatched);
+  await verifyCitationHistory(html);
 }
 
 await verify(viewer);
@@ -297,6 +357,8 @@ const probes=[
   ['inert filing links', "sourceRegisterLink(sheet.name,addr,val,row[1])", "null", /must be actionable/],
   ['lost workbook in reopen link',"(treasury?'book=treasury&':'')","''",/Reopen URL/],
   ['stale citation on switch',"currentSheet='';setCellReference('');","currentSheet='';",/Stale cell reference/],
+  ['book switch overwrites citation history','history.pushState(null,\'\',url)','history.replaceState(null,\'\',url)',/Back must reach the original saved threshold citation/],
+  ['missing URL restore', "window.addEventListener('popstate',openSavedLocation);", '', /Viewer rendered wrong sheet/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
 ];
@@ -308,5 +370,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads, switching/reopen/clipboard, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (4 regression probes and 9 rejected source URLs).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads, switching/reopen/history/clipboard, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (6 regression probes and 9 rejected source URLs).':'.'));
