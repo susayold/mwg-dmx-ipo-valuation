@@ -287,7 +287,7 @@ async function showBook(mode,requested,address,issue=''){
  openedSheet=currentSheet;openedAddress=sel?.dataset.addr??'';
  restoreProofReturn();
 }
-tabs.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const b=[...tabs.children],i=b.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?b.length-1:(i+(e.key==='ArrowLeft'?-1:1)+b.length)%b.length;b[n].click();b[n].focus();};
+tabs.onkeydown=e=>{if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const b=[...tabs.children],i=b.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?b.length-1:(i+(e.key==='ArrowLeft'?-1:1)+b.length)%b.length;b[n].click();b[n].focus();};
 grid.addEventListener('click',e=>choose(e.target.closest('td')));
 const cellArrows=new Map([['ArrowLeft',[-1,0]],['ArrowRight',[1,0]],['ArrowUp',[0,-1]],['ArrowDown',[0,1]]]);
 grid.addEventListener('keydown',e=>{

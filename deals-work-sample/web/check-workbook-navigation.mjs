@@ -487,6 +487,33 @@ async function verifyWorksheetNames(html){
   assertNames(direct,'Treasury Stress · 1 / 2','Treasury Stress',0);
   assert.equal(direct.n('address').textContent,'C34','Exact Treasury citation stays selected');
 
+  for(const [book,sheet,index,cell,expected] of [
+    ['evidence','Sources',5,'C52','1,267,722,000'],
+    ['treasury','Filed Inputs',1,'C9','22,380,763,555,101'],
+  ]){
+    const exact=new URL('?book='+book+'&sheet='+encodeURIComponent(sheet)+'&cell='+cell,entry);
+    const view=openInlineViewer(html,exact);
+    const label=sheet+' · '+(index+1)+' / '+(book==='evidence'?7:2);
+    await view.loaded(label);
+    const activeTab=view.n('tabs').children[index];
+    activeTab.focus();
+    for(const [key,flag] of [['Home','ctrlKey'],['End','metaKey'],['ArrowLeft','altKey'],
+      ['ArrowRight','shiftKey'],['ArrowLeft','defaultPrevented']]){
+      let consumed=false;
+      view.n('tabs').onkeydown({key,[flag]:true,preventDefault(){consumed=true;}});
+      assert.equal(consumed,false,'Modified or already handled worksheet keys must not be consumed');
+      assertNames(view,label,sheet,index);
+      assert.equal(view.focused,activeTab);
+      assert.equal(view.n('address').textContent,cell,'Modified worksheet keys preserve the evidence cell');
+      assert.equal(view.n('formula').textContent,expected);
+      assert.equal(view.location.href,exact.href);
+    }
+    view.n('tabs').onkeydown({key:'Home',preventDefault(){}});
+    assertNames(view,book==='evidence'?'Review · 1 / 7':'Treasury Stress · 1 / 2',
+      book==='evidence'?'Review':'Treasury Stress',0);
+    assert.equal(view.focused,view.n('tabs').children[0],'Plain Home retains worksheet tab navigation');
+  }
+
   const invalid=openInlineViewer(html,new URL('?sheet=Not%20a%20sheet&cell=C34',entry));
   await invalid.loaded('Review · 1 / 7');
   assertNames(invalid,'Review · 1 / 7','Review',0);
@@ -1239,6 +1266,9 @@ const probes=[
     /Following an internal input must preserve the just-reviewed cell/],
   ['modified internal link rewrites current history',"event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;\n // Leave the anchor",
     "event.button!==0)return;\n // Leave the anchor",/Modified, middle and cancelled clicks must not write browser history/],
+  ['worksheet tab consumes modifier keys',
+    "e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)",
+    "!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)",/Modified or already handled worksheet keys/],
   ['no Escape return from grid',"if(e.key==='Escape'&&!e.defaultPrevented", "if(false&&e.key==='Escape'&&!e.defaultPrevented",
     /Unmodified Escape in the grid must return/],
   ['return leaves worksheet tab outside viewport',"activeTab.scrollIntoView({block:'nearest',inline:'nearest'});", '',
@@ -1282,4 +1312,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (31 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations and 9 Treasury unit variants).':'.'));
+  +(options['self-test']?' (32 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations and 9 Treasury unit variants).':'.'));
