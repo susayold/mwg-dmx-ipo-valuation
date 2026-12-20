@@ -17,6 +17,7 @@ main{padding:19px 0 38px}details{background:#fff;border:1px solid var(--line);bo
 <header><div class="wrap"><div id="evidence-mode"><span class="eyebrow">Public-source desk review · Filing evidence</span><h1>DMX | Post-IPO review</h1><p>Keep the review open. Use September actuals without repricing the frozen July model. The signed Note 5 scan resolves the extraction error; all 12 arithmetic checks pass, but diligence is still open.</p><a class="btn" id="download" href="../DMX_Post_IPO_Workpaper.xlsx" download>Download filing workpaper XLSX</a><a class="btn ghost" href="https://github.com/susayold/mwg-dmx-ipo-valuation/blob/portfolio/dmx-post-ipo-review/deals-work-sample/README.md">Read the evidence and decision guide</a><div class="kpis"><div class="kpi"><b>−3,482</b><small>CFO change · VND bn</small></div><div class="kpi"><b>−6,394</b><small>WC cash swing · VND bn</small></div><div class="kpi"><b>19.0%</b><small>CFO / net profit</small></div></div></div>
 <div id="treasury-mode" hidden><span class="eyebrow">Saved scenario · Read-only Excel preview</span><h1>DMX | Treasury scenario workbook</h1><p>Inspect the saved 35% time-deposit eligibility example and its formulas. The scenario assumptions are synthetic, not payment evidence. These values do not recalculate here and the 13 July valuation stays frozen.</p><a class="btn" href="../DMX_Treasury_Stress.xlsx" download>Download editable treasury XLSX</a><a class="btn ghost" href="./dmx-treasury-stress.html">Run the separate browser scenario</a></div></div></header>
 <main><div class="book-picker" id="book-picker" hidden><label for="book-mode">Workbook</label><select id="book-mode"><option value="evidence">Filing evidence (7 sheets)</option><option value="treasury">Treasury scenario (2 sheets)</option></select></div><noscript><p>This viewer needs JavaScript for cell inspection. <a href="../DMX_Post_IPO_Workpaper.xlsx" download>Download the filing workpaper</a> or <a href="../DMX_Treasury_Stress.xlsx" download>download the separate treasury workbook</a>.</p></noscript>
+<p class="foot" id="citation-issue" role="status" hidden><span id="citation-issue-text"></span> <a id="citation-retry" href="./dmx-workbook.html">Open without a cell citation</a></p>
 <details id="evidence-guide" open><summary>How to review the filing workpaper</summary><p>Start at Review. Go to IPO Bridge to trace the proceeds bases, or Cash Conversion to inspect inventory and aggregate payables cash-flow adjustments. Select a worksheet and cell to see its saved formula. This preview does not edit or recalculate.</p></details>
 <details id="treasury-guide" open hidden><summary>How to review the saved treasury example</summary><p>Open Treasury Stress to inspect the saved scenario and Filed Inputs to trace September amounts to the signed filing. In Excel, change the four amber inputs at C9:C12. The web preview does not edit or recalculate them.</p></details>
 <section class="surface" aria-label="Selected workbook"><div class="switch" role="tablist" aria-label="Excel worksheets" id="tabs"></div><div id="worksheet-panel" role="tabpanel" aria-labelledby="active"><div class="toolbar"><strong id="active"></strong><label for="find">Find on sheet <input id="find" type="search" placeholder="Cell, amount, or formula"></label><button id="next" type="button">Next match</button><span id="matches" role="status"></span></div>
@@ -164,15 +165,25 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
  if(sty){if(sty[0])td.style.backgroundColor=sty[0];if(sty[1])td.style.color=sty[1];if(sty[2])td.style.fontWeight='700';if(sty[3])td.style.fontStyle='italic';if(sty[4])td.style.textAlign=sty[4];if(sty[5])td.style.fontSize=sty[5]+'pt';if(sty[6])td.style.borderTop='1px solid '+sty[6];if(sty[7])td.style.borderBottom='1px solid '+sty[7];}
  cells.push(td);});});grid.append(table);
 }
-async function showBook(mode,requested,address){
- const seq=++revision,isTreasury=mode==='treasury';
+async function showBook(mode,requested,address,issue=''){
+ const seq=++revision,isTreasury=mode==='treasury',ambiguousBook=mode===null;
+ byId('citation-issue').hidden=!issue;
+ byId('citation-issue-text').textContent=issue;
+ if(issue){
+  const clean=new URL(location.href);
+  for(const key of ['book','sheet','cell'])clean.searchParams.delete(key);
+  if(isTreasury)clean.searchParams.append('book','treasury');
+  byId('citation-retry').setAttribute('href','./dmx-workbook.html'+clean.search+clean.hash);
+ }
  currentSheet='';setCellReference('');setSavedDisplay();setDirectSavedInput();
- picker.value=isTreasury?'treasury':'evidence';
+ byId('book-picker').hidden=ambiguousBook;
+ picker.value=ambiguousBook?'':isTreasury?'treasury':'evidence';
  grid.dataset.book=picker.value;
- document.title=isTreasury?TREASURY_TITLE:EVIDENCE_TITLE;
- for(const layer of ['mode','guide','legend','footer']){byId('evidence-'+layer).hidden=isTreasury;byId('treasury-'+layer).hidden=!isTreasury;}
+ document.title=ambiguousBook?'DMX | Saved workbook viewer':isTreasury?TREASURY_TITLE:EVIDENCE_TITLE;
+ for(const layer of ['mode','guide','legend','footer']){byId('evidence-'+layer).hidden=ambiguousBook||isTreasury;byId('treasury-'+layer).hidden=!isTreasury;}
  panel.setAttribute('aria-labelledby','active');grid.replaceChildren();tabs.replaceChildren();cells=[];matches=[];idx=-1;sel=null;find.value='';byId('matches').textContent='';
- byId('active').textContent='Opening saved workbook';byId('address').textContent='Cell';byId('formula').textContent='Select any cell to inspect it.';
+ byId('active').textContent=issue?'Saved citation not opened':'Opening saved workbook';byId('address').textContent='Cell';byId('formula').textContent=issue?'Open an unambiguous link to inspect a saved cell.':'Select any cell to inspect it.';
+ if(issue)return;
  let selected;
  try{
    if(!books.has(picker.value))books.set(picker.value,decode(isTreasury?'treasury-data':'data'));
@@ -219,7 +230,10 @@ byId('download').onclick=event=>{
 };
 function openSavedLocation(){
  const view=new URLSearchParams(location.search);
- showBook(view.get('book')==='treasury'?'treasury':'evidence',view.get('sheet'),(view.get('cell')||'').trim().toUpperCase());
+ const mode=view.get('book')==='treasury'?'treasury':'evidence';
+ if(view.getAll('book').length>1){showBook(null,null,'','This link repeats the workbook. No saved workbook or cell was selected.');return;}
+ if(view.getAll('sheet').length>1||view.getAll('cell').length>1){showBook(mode,null,'','This link repeats the worksheet or cell. No saved cell was selected.');return;}
+ showBook(mode,view.get('sheet'),(view.get('cell')||'').trim().toUpperCase());
 }
 picker.addEventListener('change',()=>{const mode=picker.value;
  try{
@@ -239,6 +253,5 @@ picker.addEventListener('change',()=>{const mode=picker.value;
 });
 // Keep the previous exact citation when switching saved workbooks.
 window.addEventListener('popstate',openSavedLocation);
-byId('book-picker').hidden=false;
 openSavedLocation();
 </script></body></html>

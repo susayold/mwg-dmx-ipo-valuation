@@ -458,6 +458,54 @@ async function verifyWorksheetNames(html){
   noSelection(invalid);
 }
 
+async function verifyAmbiguousCitations(html){
+  async function blocked(url,book,view=openInlineViewer(html,url)){
+    await view.settleDecodes();
+    assert.equal(view.n('citation-issue').hidden,false,'Ambiguous citation must show the specific warning');
+    assert.match(view.n('citation-issue-text').textContent,/This link repeats/);
+    assert.equal(view.n('active').textContent,'Saved citation not opened','Invalid route cannot label a substitute worksheet');
+    assert.equal(view.n('book-mode').value,book??'','Ambiguous workbook must not pick an arbitrary download');
+    assert.equal(view.n('book-picker').hidden,book===null);
+    for(const layer of ['mode','guide','legend','footer']){
+      assert.equal(view.n('evidence-'+layer).hidden,book!=='evidence');
+      assert.equal(view.n('treasury-'+layer).hidden,book!=='treasury');
+    }
+    assert.equal(view.n('grid').children.length,0,'Ambiguous citation must not display a substitute grid');
+    assert.equal(view.n('tabs').children.length,0);
+    assert.equal(view.n('address').textContent,'Cell','Old selected address must clear');
+    assert.equal(view.n('saved-display').hidden,true,'Old saved amount must clear');
+    assert.equal(view.n('direct-saved-input').hidden,true,'Old saved evidence anchor must clear');
+    noSelection(view);
+    const retry=new URL(view.n('citation-retry').attrs.href,url);
+    assert.equal(retry.searchParams.get('book'),book==='treasury'?'treasury':null);
+    for(const key of ['sheet','cell'])assert.equal(retry.searchParams.has(key),false);
+    assert.deepEqual(retry.searchParams.getAll('tag'),url.searchParams.getAll('tag'),'Only citation keys are removed');
+    assert.equal(retry.hash,url.hash);
+    assert.equal(view.location.href,url.href,'Do not rewrite the original ambiguous URL');
+    return view;
+  }
+  for(const query of [
+    '?book=evidence&book=treasury&sheet=Cash%20and%20Debt&sheet=Filed%20Inputs&cell=C9',
+    '?book=treasury&book=evidence&sheet=Filed%20Inputs&sheet=Cash%20and%20Debt&cell=C9',
+    '?book=&book=treasury&sheet=Filed%20Inputs&cell=C9',
+    '?book=treasury&book=treasury&sheet=Treasury%20Stress&cell=C34',
+  ])await blocked(new URL(query,entry),null);
+  await blocked(new URL('?sheet=Cash%20and%20Debt&cell=C9&cell=C10',entry),'evidence');
+  const prior=new URL('?book=treasury&sheet=Filed%20Inputs&sheet=Treasury%20Stress&cell=C9&tag=p&tag=q#grid',entry);
+  const ui=await blocked(prior,'treasury');
+  ui.switchBook('evidence');
+  await ui.loaded('Review · 1 / 7');
+  assert.equal(ui.n('citation-issue').hidden,true,'A deliberate mode switch must clear the warning');
+  ui.tab(1);
+  ui.clickCell('C21');
+  assert.equal(ui.n('direct-saved-input').hidden,false,'Test begins with a real evidence anchor');
+  assert.equal(ui.travel(-1),true);
+  await blocked(prior,'treasury',ui);
+  assert.equal(ui.travel(1),true);
+  await ui.loaded('Review · 1 / 7');
+  noSelection(ui);
+}
+
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -557,6 +605,7 @@ async function verify(html){
   await verifySelectedCellFocus(html);
   await verifyFormulaCopy(html);
   await verifyDepartingSelection(html);
+  await verifyAmbiguousCitations(html);
 }
 
 await verify(viewer);
@@ -598,6 +647,8 @@ const probes=[
   ['copy wrong formula text',"await navigator.clipboard.writeText(formula)","await navigator.clipboard.writeText(sel.dataset.val)",/Formula copy must preserve/],
   ['missing manual formula selection','selection.selectAllChildren(bar);','selection.selectAllChildren(status);',/Manual fallback must select/],
   ['lost departing selection','history.replaceState(history.state,\'\',prior);','/* no departing selection */',/Back must restore the last reviewed sheet/],
+  ['conflicting workbook selects a fallback',"if(view.getAll('book').length>1)","if(false)",/Ambiguous citation must show the specific warning|Ambiguous workbook must not pick an arbitrary download/],
+  ['ambiguous worksheet renders a default grid',"if(issue)return;","if(ambiguousBook)return;",/Invalid route cannot label a substitute worksheet/],
   ['untitled worksheet table',"table.setAttribute('aria-labelledby','active');",'',/Rendered worksheet table must reference its current heading/],
   ['stale worksheet panel label',"panel.setAttribute('aria-labelledby',tabs.children[i].id);","panel.setAttribute('aria-labelledby',tabs.children[0].id);",
     /Worksheet panel must be labelled by the current tab/],
@@ -614,5 +665,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (15 regression probes and 9 rejected source URLs).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (17 regression probes and 9 rejected source URLs).':'.'));
