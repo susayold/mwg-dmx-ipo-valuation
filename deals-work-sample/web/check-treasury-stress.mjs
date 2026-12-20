@@ -49,8 +49,13 @@ const filingURL='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2
 const signedFilingAnchors=[...page.matchAll(/<a\b([^>]*)>([^<]+)<\/a>/g)]
   .map(([,attrs,label])=>({attrs,label,href:attrs.match(/\bhref="([^"]+)"/)?.[1]}))
   .filter(a=>a.href?.startsWith(filingURL+'#page='));
-assert.deepEqual(signedFilingAnchors.map(a=>Number(new URL(a.href).hash.slice(6))).sort((a,b)=>a-b),[5,7,25],
-  'Keep the three exact signed physical PDF viewer pages');
+assert.deepEqual(signedFilingAnchors.map(a=>Number(new URL(a.href).hash.slice(6))).sort((a,b)=>a-b),[5,7,25,36],
+  'Keep the four exact signed physical PDF viewer pages');
+const dueHelp=page.match(/<p\b[^>]*\bid="due-help"[^>]*>([\s\S]*?)<\/p>/)?.[1];
+assert.ok(dueHelp?.includes('0% is a sensitivity, not the filed schedule.'),'The debt input must distinguish zero sensitivity from the filing');
+assert.ok(signedFilingAnchors.some(({href,label})=>href===filingURL+'#page=36'&&
+  label.startsWith('Note 22.1, PDF p. 36')&&dueHelp?.includes('href="'+href+'"')),
+  'The debt input help must link the exact signed Note 22.1 page');
 for(const {attrs,label} of signedFilingAnchors){
   assert.match(attrs,/\btarget="_blank"/,'Signed filing proof must leave the active scenario open: '+label);
   assert.match(attrs,/\brel="noopener noreferrer"/,'External filer must not receive an opener or referrer');
