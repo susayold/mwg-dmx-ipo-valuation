@@ -506,6 +506,38 @@ async function verifyAmbiguousCitations(html){
   noSelection(ui);
 }
 
+async function verifySourceMeasureUnits(html){
+  const sources=openInlineViewer(html,new URL('?sheet=Sources&cell=C45',entry));
+  await sources.loaded('Sources · 6 / 7');
+  assert.match(sources.n('evidence-units').textContent,/original units in column E/,
+    'Sources must not show the general VND bn legend');
+  function assertUnit(addr,raw,unit){
+    assert.equal(sources.n('address').textContent,addr);
+    assert.equal(sources.n('formula').textContent,raw,'Unit annotation must not change saved cell text');
+    assert.equal(sources.n('saved-display').hidden,!unit,'Only supported numeric source rows display a unit');
+    assert.equal(sources.n('saved-display').textContent,unit?'Unit: '+unit:'','Unit must match native column E');
+  }
+  assertUnit('C45','(2,040,328,511,069)','VND');
+  for(const [addr,raw,unit] of [['D45','(1,277,148,937,407)','VND'],['C9','166,438,500','shares'],
+      ['C8','80,000','VND per share'],['C50','45.0%','%'],['C7','Current',''],['D9','(blank)',''],
+      ['C61','30 Sep 2026',''],['E65','Open source',''],['C54','(blank)','']]){
+    sources.clickCell(addr);
+    assertUnit(addr,raw,unit);
+  }
+  sources.tab(3);
+  await sources.loaded('Cash Conversion · 4 / 7');
+  assert.equal(sources.n('evidence-units').textContent,'Amounts in VND bn unless noted.',
+    'Going back to a summary sheet restores its amounts convention');
+  sources.clickCell('C23');
+  assert.equal(sources.n('saved-display').textContent,'Saved display: (2,040.329)','Summary formula must keep its scaled display');
+  sources.switchBook('treasury');
+  await sources.loaded('Treasury Stress · 1 / 2');
+  assert.equal(sources.n('evidence-legend').hidden,true);
+  sources.tab(1);
+  sources.clickCell('C9');
+  assert.equal(sources.n('saved-display').hidden,true,'Filing source unit must not leak into the companion book');
+}
+
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -606,6 +638,7 @@ async function verify(html){
   await verifyFormulaCopy(html);
   await verifyDepartingSelection(html);
   await verifyAmbiguousCitations(html);
+  await verifySourceMeasureUnits(html);
 }
 
 await verify(viewer);
@@ -649,6 +682,9 @@ const probes=[
   ['lost departing selection','history.replaceState(history.state,\'\',prior);','/* no departing selection */',/Back must restore the last reviewed sheet/],
   ['conflicting workbook selects a fallback',"if(view.getAll('book').length>1)","if(false)",/Ambiguous citation must show the specific warning|Ambiguous workbook must not pick an arbitrary download/],
   ['ambiguous worksheet renders a default grid',"if(issue)return;","if(ambiguousBook)return;",/Invalid route cannot label a substitute worksheet/],
+  ['missing source unit in inspector',"td.dataset.unit=sourceUnit;","td.dataset.unit='';",/Only supported numeric source rows display a unit/],
+  ['wrong source amount scale legend','Source amounts use original units in column E.','Amounts in VND bn unless noted.',
+    /Sources must not show the general VND bn legend/],
   ['untitled worksheet table',"table.setAttribute('aria-labelledby','active');",'',/Rendered worksheet table must reference its current heading/],
   ['stale worksheet panel label',"panel.setAttribute('aria-labelledby',tabs.children[i].id);","panel.setAttribute('aria-labelledby',tabs.children[0].id);",
     /Worksheet panel must be labelled by the current tab/],
@@ -666,4 +702,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (17 regression probes and 9 rejected source URLs).':'.'));
+  +(options['self-test']?' (19 regression probes and 9 rejected source URLs).':'.'));
