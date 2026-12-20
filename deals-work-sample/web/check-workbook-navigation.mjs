@@ -54,6 +54,10 @@ function openInlineViewer(html,url,clipboard='available'){
       this.classList={add(){},remove(){}};
     }
     setAttribute(k,v){this.attrs[k]=v;}
+    querySelector(selector){
+      assert.equal(selector,'a[href]','Expected search for the selected cell’s actionable link');
+      return this.children.find(el=>el.tag==='a'&&el.href)??null;
+    }
     removeAttribute(k){delete this.attrs[k];}
     append(...children){this.children.push(...children);}
     replaceChildren(...children){this.children=children;}
@@ -114,6 +118,7 @@ function openInlineViewer(html,url,clipboard='available'){
   }
   return {
     n,cell,loaded,copies,downloaded,blobs,location,travel,resolveClipboard:()=>release(),
+    get focused(){return document.activeElement;},
     async settleDecodes(){await Promise.allSettled(decodes);await setImmediate();},
     switchBook(book){const select=n('book-mode');select.value=book;select.events.change();},
     tab(index){n('tabs').children[index].click();},
@@ -230,6 +235,44 @@ async function verifyCitationHistory(html){
   expectThreshold(quick);
 }
 
+async function verifySelectedCellFocus(html){
+  assert.match(html,/<button type="button" id="focus-selected">Focus selected cell<\/button>/,
+    'Selected-cell focus control must be a native keyboard button');
+  const formula=openInlineViewer(html,new URL('?sheet=Cash%20and%20Debt&cell=C9',entry));
+  await formula.loaded('Cash and Debt · 3 / 7');
+  const source=expectCell(formula,{file:evidenceFile,sheet:'Cash and Debt',cell:'C9',
+    value:'5,359.013',formula:"='Sources'!C19/1000000000",path:'./dmx-workbook.html?sheet=Cash%20and%20Debt&cell=C9'});
+  const sourceLink=formula.n('direct-saved-input').children.filter(el=>el.tag==='a')[1];
+  assert.equal(formula.focused,undefined,'Opening a formula citation should not steal focus');
+  formula.n('focus-selected').focus();
+  formula.n('focus-selected').events.click();
+  assert.equal(formula.focused,formula.cell('C9'),'Focus button must reach the actual selected grid cell');
+  assert.equal(formula.location.href,source.href,'Focus cannot mutate a citation URL');
+  formula.tab(0);
+  noSelection(formula);
+  formula.n('focus-selected').focus();
+  formula.n('focus-selected').events.click();
+  assert.equal(formula.focused,formula.n('focus-selected'),'Cleared selection cannot focus a stale grid cell');
+
+  const threshold=openInlineViewer(html,exampleLinks.find(url=>url.searchParams.get('cell')==='C34'));
+  await threshold.loaded('Treasury Stress · 1 / 2');
+  expectCell(threshold,{...savedTreasury.C34,file:treasuryFile,sheet:'Treasury Stress',cell:'C34',
+    path:'./dmx-workbook.html?book=treasury&sheet=Treasury%20Stress&cell=C34'});
+  threshold.n('focus-selected').events.click();
+  assert.equal(threshold.focused,threshold.cell('C34'),'Treasury formulas focus their own sheet’s grid cell');
+
+  const register=openInlineViewer(html,new URL(sourceLink.href,entry));
+  await register.loaded('Sources · 6 / 7');
+  assert.equal(register.n('address').textContent,'E61');
+  assert.equal(register.focused,undefined,'Opening a register citation should not steal focus');
+  const link=register.cell('E61').children[0];
+  assert.equal(link.target,'_blank','Keep original workbook open in a separate tab when opening its filing');
+  assert.match(link.href,/\.pdf#page=5$/);
+  register.n('focus-selected').focus();
+  register.n('focus-selected').events.click();
+  assert.equal(register.focused,link,'A selected source must focus the actual PDF link, not the cell behind it');
+}
+
 async function verify(html){
   verifyPublicDownloadTargets(html);
   await verifySignedHandoffs(html);
@@ -323,6 +366,7 @@ async function verify(html){
   await mismatched.loaded('Treasury Stress · 1 / 2');
   noSelection(mismatched);
   await verifyCitationHistory(html);
+  await verifySelectedCellFocus(html);
 }
 
 await verify(viewer);
@@ -359,6 +403,8 @@ const probes=[
   ['stale citation on switch',"currentSheet='';setCellReference('');","currentSheet='';",/Stale cell reference/],
   ['book switch overwrites citation history','history.pushState(null,\'\',url)','history.replaceState(null,\'\',url)',/Back must reach the original saved threshold citation/],
   ['missing URL restore', "window.addEventListener('popstate',openSavedLocation);", '', /Viewer rendered wrong sheet/],
+  ['inaccessible focus control','<button type="button" id="focus-selected">','<span id="focus-selected">',/Selected-cell focus control must be a native keyboard button/],
+  ['focus misses the filing link',"sel.querySelector('a[href]')??sel",'sel',/A selected source must focus the actual PDF link/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
 ];
@@ -370,5 +416,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads, switching/reopen/history/clipboard, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (6 regression probes and 9 rejected source URLs).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads, switching/reopen/history/clipboard, keyboard cell/source focus, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (8 regression probes and 9 rejected source URLs).':'.'));
