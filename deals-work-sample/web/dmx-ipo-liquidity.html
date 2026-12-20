@@ -105,7 +105,18 @@ main section{padding:58px 0;border-bottom:1px solid var(--line);scroll-margin-to
    byId('scope-copy').textContent=(isHeadline?'The headline falls ':'Cash and short-term investments increased by ')+dec.format(Math.abs(change/june*100))+'%. '+(isHeadline?'June includes frozen IPO escrow. That change in scope is not evidence of a cash loss.':'At 30 June the frozen IPO deposit sat in other current assets, not cash and equivalents.');
  };
  const scope=byId('scope-controls');
- if(scope){scope.hidden=false;scope.addEventListener('change', e=>{if(e.target.name==='scope')update(e.target.value);});const selected=scope.querySelector('input:checked');update(selected?selected.value:'same');}
+ if(scope){
+   scope.hidden=false;
+   let renderedBasis;
+   const syncScope=()=>{
+     const basis=scope.querySelector('input:checked')?.value??'same';
+     if(basis!==renderedBasis){update(basis);renderedBasis=basis;}
+   };
+   scope.addEventListener('change',e=>{if(e.target.name==='scope')syncScope();});
+   syncScope();
+   // Back/Forward can restore checked inputs after page display without firing change.
+   window.addEventListener('pageshow',()=>setTimeout(syncScope,0));
+ }
  const sort=byId('source-sort');
  const list=byId('source-list');
  if(sort&&list){
