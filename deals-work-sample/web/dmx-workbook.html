@@ -32,7 +32,7 @@ const EVIDENCE_FILE='DMX_Post_IPO_Workpaper.xlsx';
 const TREASURY_FILE='DMX_Treasury_Stress.xlsx';
 const EVIDENCE_TITLE=document.title;
 const TREASURY_TITLE='DMX | Treasury scenario workbook · Read-only Excel viewer';
-let data,cells=[],matches=[],idx=-1,sel,revision=0,citedRevision=0,currentSheet='';
+let data,cells=[],matches=[],idx=-1,sel,revision=0,citedRevision=0,currentSheet='',openedSheet='',openedAddress='';
 const books=new Map();
 async function decode(id){
  const packet=Uint8Array.from(atob(byId(id).textContent.trim()),c=>c.charCodeAt(0));
@@ -189,6 +189,7 @@ async function showBook(mode,requested,address){
  const initial=requested===null?0:data.sheets.findIndex(sheet=>sheet.name===requested);
  tab(initial<0?0:initial);
  if(initial>=0&&/^[A-Z]{1,3}[1-9][0-9]{0,6}$/.test(address))choose(cells.find(td=>td.dataset.addr===address),false,true);
+ openedSheet=currentSheet;openedAddress=sel?.dataset.addr??'';
 }
 tabs.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const b=[...tabs.children],i=b.indexOf(document.activeElement);if(i<0)return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?b.length-1:(i+(e.key==='ArrowLeft'?-1:1)+b.length)%b.length;b[n].click();b[n].focus();};
 grid.addEventListener('click',e=>choose(e.target.closest('td')));
@@ -220,7 +221,19 @@ function openSavedLocation(){
  showBook(view.get('book')==='treasury'?'treasury':'evidence',view.get('sheet'),(view.get('cell')||'').trim().toUpperCase());
 }
 picker.addEventListener('change',()=>{const mode=picker.value;
- try{const url=new URL(location.href);if(mode==='treasury')url.searchParams.set('book','treasury');else url.searchParams.delete('book');url.searchParams.delete('sheet');url.searchParams.delete('cell');history.pushState(null,'',url);}catch{/* Local file policies may disallow updating the URL. */}
+ try{
+  const url=new URL(location.href), address=sel?.dataset.addr??'';
+  // Commit only a changed sheet/cell when leaving a saved workbook.
+  if(currentSheet&&(currentSheet!==openedSheet||address!==openedAddress)){
+   const prior=new URL(url);
+   prior.searchParams.set('sheet',currentSheet);
+   if(address)prior.searchParams.set('cell',address);else prior.searchParams.delete('cell');
+   history.replaceState(history.state,'',prior);
+  }
+  if(mode==='treasury')url.searchParams.set('book','treasury');else url.searchParams.delete('book');
+  url.searchParams.delete('sheet');url.searchParams.delete('cell');
+  history.pushState(null,'',url);
+ }catch{/* Local file policies may disallow updating the URL. */}
  showBook(mode,null,'');
 });
 // Keep the previous exact citation when switching saved workbooks.

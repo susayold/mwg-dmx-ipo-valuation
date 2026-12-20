@@ -356,6 +356,61 @@ async function verifyFormulaCopy(html){
   assert.equal(pending.n('reference-status').textContent,'','Completed clipboard write must not announce the old formula on a new sheet');
 }
 
+async function verifyDepartingSelection(html){
+  const initial=new URL(filingLink);
+  initial.searchParams.set('lang','vi');
+  initial.searchParams.set('custom','review + support');
+  initial.hash='grid';
+  const ui=openInlineViewer(html,initial);
+  await ui.loaded('IPO Bridge · 2 / 7');
+  ui.tab(3);
+  await ui.loaded('Cash Conversion · 4 / 7');
+  ui.n('find').value='C23';
+  ui.n('find').events.input();
+  ui.n('next').click();
+  const tax={file:evidenceFile,sheet:'Cash Conversion',cell:'C23',value:'(2,040.329)',
+    formula:"='Sources'!C45/1000000000",path:'./dmx-workbook.html?sheet=Cash%20Conversion&cell=C23'};
+  expectCell(ui,tax);
+  assert.equal(ui.location.href,initial.href,'Find and worksheet tabs must not rewrite the live URL');
+  const noCrossBookSelection=book=>{
+    const route=new URL(ui.location.href);
+    assert.deepEqual([route.searchParams.get('book'),route.searchParams.get('sheet'),route.searchParams.get('cell')],
+      [book,null,null],'A new workbook entry must not reuse the departing sheet or cell');
+    assert.deepEqual([route.searchParams.get('lang'),route.searchParams.get('custom'),route.hash],['vi','review + support','#grid']);
+    noSelection(ui);
+    return route.href;
+  };
+  ui.switchBook('treasury');
+  await ui.loaded('Treasury Stress · 1 / 2');
+  const treasury=noCrossBookSelection('treasury');
+  assert.equal(ui.travel(-1),true);
+  const restored=new URL(ui.location.href);
+  assert.equal(restored.searchParams.get('sheet'),'Cash Conversion','Back must restore the last reviewed sheet');
+  assert.equal(restored.searchParams.get('cell'),'C23','Back must restore the last reviewed cell');
+  assert.deepEqual([restored.searchParams.get('lang'),restored.searchParams.get('custom'),restored.hash],['vi','review + support','#grid']);
+  await ui.loaded('Cash Conversion · 4 / 7');
+  expectCell(ui,tax);
+  assert.equal(ui.travel(1),true);
+  await ui.loaded('Treasury Stress · 1 / 2');
+  assert.equal(noCrossBookSelection('treasury'),treasury);
+  ui.tab(1);
+  assert.equal(ui.location.href,treasury,'An uncommitted sheet-only change keeps the existing route');
+  ui.switchBook('evidence');
+  await ui.loaded('Review · 1 / 7');
+  noCrossBookSelection(null);
+  assert.equal(ui.travel(-1),true);
+  await ui.loaded('Filed Inputs · 2 / 2');
+  const emptySheet=new URL(ui.location.href);
+  assert.equal(emptySheet.searchParams.get('sheet'),'Filed Inputs');
+  assert.equal(emptySheet.searchParams.get('cell'),null,'Do not reintroduce a previous cell after a sheet-only selection');
+  assert.equal(ui.n('formula').textContent,'Select any cell to inspect it.');
+  noSelection(ui);
+
+  const fresh=openInlineViewer(html,initial);
+  await fresh.loaded('IPO Bridge · 2 / 7');
+  expectCell(fresh,{...signedHandoffs[1],file:evidenceFile,path:'./dmx-workbook.html?sheet=IPO%20Bridge&cell=C21'});
+}
+
 async function verify(html){
   verifyPublicDownloadTargets(html);
   await verifyFilingDownloadFallback(html);
@@ -453,6 +508,7 @@ async function verify(html){
   await verifyCitationHistory(html);
   await verifySelectedCellFocus(html);
   await verifyFormulaCopy(html);
+  await verifyDepartingSelection(html);
 }
 
 await verify(viewer);
@@ -493,6 +549,7 @@ const probes=[
   ['focus misses the filing link',"sel.querySelector('a[href]')??sel",'sel',/A selected source must focus the actual PDF link/],
   ['copy wrong formula text',"await navigator.clipboard.writeText(formula)","await navigator.clipboard.writeText(sel.dataset.val)",/Formula copy must preserve/],
   ['missing manual formula selection','selection.selectAllChildren(bar);','selection.selectAllChildren(status);',/Manual fallback must select/],
+  ['lost departing selection','history.replaceState(history.state,\'\',prior);','/* no departing selection */',/Back must restore the last reviewed sheet/],
   ['wrong filing fallback','id="download" href="../'+evidenceFile+'"','id="download" href="../'+treasuryFile+'"',/Filing archive download target/],
   ['duplicate embedded and archive downloads','  event.preventDefault();\n }catch{/* Leave the archive','  /* Do not cancel */\n }catch{/* Leave the archive',/Embedded download must not also trigger/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
@@ -506,5 +563,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history/clipboard, keyboard cell/source focus and exact formula copy, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (12 regression probes and 9 rejected source URLs).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (13 regression probes and 9 rejected source URLs).':'.'));
