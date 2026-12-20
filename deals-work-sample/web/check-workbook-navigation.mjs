@@ -896,6 +896,24 @@ async function verifyWorksheetArrows(html){
   select('C18','C41','(6,757.022)');
   assert.equal(move(c18,c18,'ArrowDown',{defaultPrevented:true}),false);
 }
+async function verifyCashTieZero(html){
+  const route=cell=>new URL('?sheet=Cash%20and%20Debt&cell='+cell,entry);
+  const formula=(sheet,cell,payload=html)=>openInlineViewer(payload,sheet==='debt'?route(cell):
+    new URL('?sheet=Checks&cell='+cell,entry));
+  const zero=formula('debt','C35');
+  await zero.loaded('Cash and Debt · 3 / 7');
+  assert.equal(zero.n('saved-display').textContent,'Saved display: – · Saved numeric value: 0',
+    'Only the pinned cash-tie zero is disclosed without changing its accounting display');
+  assert.equal(zero.n('formula').textContent,'=IF(ABS(C9-C32)<0.000001,0,"Check cash tie")');
+  const blank=formula('debt','C36');
+  await blank.loaded('Cash and Debt · 3 / 7');
+  assert.equal(blank.n('formula').textContent,'(blank)');
+  assert.equal(blank.n('saved-display').hidden,true,'Withheld adjacent amount is not zero');
+  assert.equal(blank.cell('D36').dataset.val,'WITHHELD');
+  const other=formula('checks','C17');
+  await other.loaded('Checks · 7 / 7');
+  assert.doesNotMatch(other.n('saved-display').textContent,/Saved numeric value/);
+}
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -1002,6 +1020,7 @@ async function verify(html){
   await verifyDepartureThroughSavedInput(html);
   await verifyColdProofFocus(html);
   await verifyWorksheetArrows(html);
+  await verifyCashTieZero(html);
 }
 
 await verify(viewer);
@@ -1097,6 +1116,7 @@ const probes=[
   ['worksheet arrows scroll without selecting',
     "if(next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",
     "if(false&&next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",/Arrow selects an adjacent saved cell/],
+  ['lost pinned accounting zero note',"cashTieZero?'Saved numeric value: 0':'","false?'Saved numeric value: 0':'",/Only the pinned cash-tie zero/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
 ];
@@ -1112,4 +1132,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (27 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
+  +(options['self-test']?' (28 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));

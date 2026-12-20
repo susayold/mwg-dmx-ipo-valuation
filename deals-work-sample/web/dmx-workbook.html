@@ -90,9 +90,12 @@ byId('copy-formula').addEventListener('click',async()=>{
 function setSavedDisplay(td){
  const field=byId('saved-display');
  const hasFormula=Boolean(td?.dataset.formula), unit=td?.dataset.unit;
+ // This pinned filing cache is zero at the cash tie; do not interpret generic dashes or blanks as zero.
+ const cashTieZero=grid.dataset.book==='evidence'&&currentSheet==='Cash and Debt'&&td?.dataset.addr==='C35'&&
+  td.dataset.val==='–'&&td.dataset.formula==='=IF(ABS(C9-C32)<0.000001,0,"Check cash tie")';
  field.hidden=!hasFormula&&!unit;
  field.textContent=[hasFormula?'Saved display: '+(td.dataset.val===''?'(no displayed value)':td.dataset.val):'',
-  unit?'Unit: '+unit:''].filter(Boolean).join(' · ');
+  cashTieZero?'Saved numeric value: 0':'',unit?'Unit: '+unit:''].filter(Boolean).join(' · ');
 }
 byId('focus-selected').addEventListener('click',()=>{
  if(!sel)return;
