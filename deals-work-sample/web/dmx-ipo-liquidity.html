@@ -134,14 +134,22 @@ main section{padding:58px 0;border-bottom:1px solid var(--line);scroll-margin-to
  const list=byId('source-list');
  if(sort&&list){
    byId('sort-wrap').hidden=false;
-   sort.addEventListener('change',()=>{
+   let renderedOrder='topic';
+   const syncSort=(announce=false)=>{
      const order=sort.value;
-     const items=[...list.children];
-     const topic=(a,b)=>Number(a.dataset.order)-Number(b.dataset.order);
-     items.sort((a,b)=> order==='topic' ? topic(a,b) : (order==='new' ? b.dataset.date.localeCompare(a.dataset.date) : a.dataset.date.localeCompare(b.dataset.date))||topic(a,b));
-     list.append(...items);
+     if(order===renderedOrder&&!announce)return;
+     if(order!==renderedOrder){
+       const items=[...list.children];
+       const topic=(a,b)=>Number(a.dataset.order)-Number(b.dataset.order);
+       items.sort((a,b)=> order==='topic' ? topic(a,b) : (order==='new' ? b.dataset.date.localeCompare(a.dataset.date) : a.dataset.date.localeCompare(b.dataset.date))||topic(a,b));
+       list.append(...items);
+       renderedOrder=order;
+     }
      byId('sort-status').textContent='Evidence sorted: '+sort.options[sort.selectedIndex].text.toLowerCase()+'.';
-   });
+   };
+   sort.addEventListener('change',()=>syncSort(true));
+   // Cold Back/Forward can restore the choice without sending a change event.
+   window.addEventListener('pageshow',()=>setTimeout(syncSort,0));
  }
 })();
 </script>

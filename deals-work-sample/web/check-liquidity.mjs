@@ -35,13 +35,18 @@ scope.querySelector=selector=>{
 const list=elements['source-list'];
 list.children=[...source.matchAll(/<li data-order="(\d+)" data-date="([\d-]+)"/g)].map(([,order,date])=>({dataset:{order,date}}));
 assert.equal(list.children.length,6);
-list.append=(...ordered)=>{list.children=ordered;};
+let reordered=0;
+list.append=(...ordered)=>{list.children=ordered;reordered++;};
 const sort=elements['source-sort'];
 sort.options=[{text:'By topic'},{text:'Newest publication'},{text:'Oldest publication'}];
+sort.value='topic';sort.selectedIndex=0;
 const pageEvents={}, tasks=[];
-const window={addEventListener:(event,listener)=>{pageEvents[event]=listener;}};
+const window={addEventListener:(event,listener)=>{(pageEvents[event]??=[]).push(listener);}};
+const showPage=persisted=>pageEvents.pageshow.forEach(fn=>fn({persisted}));
+const flushTasks=()=>{while(tasks.length)tasks.shift()();};
 const boot=href=>{
  window.location={href};
+ for(const key of Object.keys(pageEvents))delete pageEvents[key];
  vm.runInNewContext(scripts[0][1],{document:{getElementById:id=>elements[id]},window,Intl,URL,
   setTimeout:(work,wait)=>{assert.equal(wait,0,'Use a deferred history restore check');tasks.push(work);}});
 };
@@ -68,19 +73,19 @@ checked='same';
 scope.events.change({target:{name:'scope',value:checked}});
 assert.equal(val('scope-delta'),'+6,774.043');
 assert.equal(elements['scope-result'].dataset.neg,'no');
-assert.equal(typeof pageEvents.pageshow,'function','Resync the comparison on browser history return');
-pageEvents.pageshow({persisted:false});
+assert.ok(pageEvents.pageshow?.length,'Resync the comparison on browser history return');
+showPage(false);
 checked='headline'; // Native browser restore after pageshow, with no input change event.
 assert.equal(val('scope-delta'),'+6,774.043','The simulated restoration does not fire change');
-assert.equal(tasks.length,1);
-tasks.shift()();
+assert.ok(tasks.length>=1);
+flushTasks();
 assert.equal(val('june-total'),'44,669.957');
 assert.equal(val('scope-delta'),'−6,541.037');
 assert.equal(elements['scope-result'].dataset.neg,'yes');
 assert.match(elements['scope-chart'].attributes['aria-label'],/^Issuer headline comparison/);
-pageEvents.pageshow({persisted:true});
+showPage(true);
 checked='same';
-tasks.shift()();
+flushTasks();
 assert.equal(val('june-total'),'31,354.877');
 assert.equal(val('scope-delta'),'+6,774.043');
 assert.equal(elements['scope-result'].dataset.neg,'no');
@@ -92,6 +97,20 @@ assert.equal(sortAs('new',1),'3,5,6,4,1,2');
 assert.equal(sortAs('old',2),'2,1,4,3,5,6');
 assert.equal(sortAs('topic',0),'1,2,3,4,5,6');
 assert.equal(val('sort-status'),'Evidence sorted: by topic.');
+for(const [value,selectedIndex,expected,label] of [
+ ['new',1,'3,5,6,4,1,2','newest publication'],
+ ['old',2,'2,1,4,3,5,6','oldest publication'],
+]){
+ showPage(false);
+ sort.value=value;sort.selectedIndex=selectedIndex; // restored natively, without change
+ flushTasks();
+ assert.equal(list.children.map(x=>x.dataset.order).join(','),expected,'Cold proof return restores the selected filing order');
+ assert.equal(val('sort-status'),'Evidence sorted: '+label+'.');
+ const before=reordered;
+ showPage(true);flushTasks();
+ assert.equal(reordered,before,'BFCache with already-correct order must not detach focused anchors');
+}
+sortAs('topic',0);
 for(const [params,basis,delta] of [
  ['','same','+6,774.043'],
  ['?scope=headline','headline','−6,541.037'],
@@ -106,7 +125,7 @@ for(const [params,basis,delta] of [
  assert.equal(val('scope-delta'),delta,'A fresh permalink must reproduce the selected comparison');
  assert.equal(elements['scope-link'].href,localEntry+'?scope='+basis+'#comparison','Permalink stays local and canonical');
 }
-console.log('Checks passed: source structure, static values, both comparison bases, browser history resync, portable pinned basis, status, and all three sort modes. No browser layout test in this script.');
+console.log('Checks passed: source structure, static values, both comparison bases, browser history resync, portable pinned basis, status, and all three sort modes with history restoration. No browser layout test in this script.');
 
 const viewer=fs.readFileSync(path.join(path.dirname(file),'dmx-workbook.html'),'utf8');
 const packet=viewer.match(/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/);
