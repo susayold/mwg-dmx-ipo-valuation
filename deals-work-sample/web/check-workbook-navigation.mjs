@@ -46,6 +46,7 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true){
   const packets=new Map([...html.matchAll(/<script id="([\w-]+)" type="application\/octet-stream">([^<]+)<\/script>/g)]
     .map(([,id,encoded])=>[id,encoded]));
   const nodes=new Map(), downloaded=[], blobs=new Map(), copies=[], decodes=[];
+  const panelId=html.match(/<div id="([\w-]+)" role="tabpanel" aria-labelledby="active">/)?.[1];
   const evidenceDownload=html.match(/<a\b[^>]*\bid="download"\s+href="([^"]+)"\s+download>/)?.[1];
   let release;
 
@@ -81,6 +82,7 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true){
     if(!nodes.has(id)){
       const el=new Element(id==='download'&&evidenceDownload?'a':id,packets.get(id));
       if(id==='download'&&evidenceDownload){el.href=evidenceDownload;el.download=evidenceDownload.split('/').at(-1);}
+      if(id===panelId)el.id=panelId;
       nodes.set(id,el);
     }
     return nodes.get(id);
@@ -411,7 +413,53 @@ async function verifyDepartingSelection(html){
   expectCell(fresh,{...signedHandoffs[1],file:evidenceFile,path:'./dmx-workbook.html?sheet=IPO%20Bridge&cell=C21'});
 }
 
+async function verifyWorksheetNames(html){
+  assert.match(html,/<div id="worksheet-panel" role="tabpanel" aria-labelledby="active">/,
+    'Selected worksheets require a named tab panel');
+  assert.match(html,/<div class="grid" id="grid" role="region" tabindex="0" aria-labelledby="active">/,
+    'Scrollable worksheet must reference the visible sheet heading');
+  const ui=openInlineViewer(html,filingLink);
+  function assertNames(view,label,name,index){
+    const panel=view.n('worksheet-panel');
+    assert.equal(view.n('active').textContent,label,'Visible worksheet heading');
+    const tabs=view.n('tabs').children;
+    const id=tabs[index].id;
+    assert.ok(id,'Worksheet tab must have an id');
+    assert.equal(new Set(tabs.map(b=>b.id)).size,tabs.length,'Worksheet tab ids must be unique');
+    assert.ok(tabs.every(b=>b.attrs['aria-controls']===panel.id),'Every worksheet tab controls its displayed panel');
+    assert.equal(tabs[index].textContent,name,'Selected worksheet tab text');
+    assert.equal(panel.attrs['aria-labelledby'],id,'Worksheet panel must be labelled by the current tab');
+    assert.equal(view.n('grid').children[0].attrs['aria-labelledby'],'active','Rendered worksheet table must reference its current heading');
+    assert.deepEqual(tabs.filter(b=>b.attrs['aria-selected']==='true').map(b=>b.textContent),[name]);
+  }
+  await ui.loaded('IPO Bridge · 2 / 7');
+  assertNames(ui,'IPO Bridge · 2 / 7','IPO Bridge',1);
+  ui.n('tabs').children[1].focus();
+  ui.n('tabs').onkeydown({key:'ArrowRight',preventDefault(){}});
+  assertNames(ui,'Cash and Debt · 3 / 7','Cash and Debt',2);
+  assert.equal(ui.focused,ui.n('tabs').children[2],'Worksheet arrow key retains focus on the active tab');
+  ui.switchBook('treasury');
+  assert.equal(ui.n('worksheet-panel').attrs['aria-labelledby'],'active','Opening preview must not reference a removed tab');
+  await ui.loaded('Treasury Stress · 1 / 2');
+  assertNames(ui,'Treasury Stress · 1 / 2','Treasury Stress',0);
+  ui.n('tabs').children[0].focus();
+  ui.n('tabs').onkeydown({key:'End',preventDefault(){}});
+  assertNames(ui,'Filed Inputs · 2 / 2','Filed Inputs',1);
+  assert.equal(ui.focused,ui.n('tabs').children[1],'Treasury arrow navigation keeps the current tab focused');
+
+  const direct=openInlineViewer(html,new URL('?book=treasury&sheet=Treasury%20Stress&cell=C34',entry));
+  await direct.loaded('Treasury Stress · 1 / 2');
+  assertNames(direct,'Treasury Stress · 1 / 2','Treasury Stress',0);
+  assert.equal(direct.n('address').textContent,'C34','Exact Treasury citation stays selected');
+
+  const invalid=openInlineViewer(html,new URL('?sheet=Not%20a%20sheet&cell=C34',entry));
+  await invalid.loaded('Review · 1 / 7');
+  assertNames(invalid,'Review · 1 / 7','Review',0);
+  noSelection(invalid);
+}
+
 async function verify(html){
+  await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
   await verifyFilingDownloadFallback(html);
   await verifySignedHandoffs(html);
@@ -550,6 +598,9 @@ const probes=[
   ['copy wrong formula text',"await navigator.clipboard.writeText(formula)","await navigator.clipboard.writeText(sel.dataset.val)",/Formula copy must preserve/],
   ['missing manual formula selection','selection.selectAllChildren(bar);','selection.selectAllChildren(status);',/Manual fallback must select/],
   ['lost departing selection','history.replaceState(history.state,\'\',prior);','/* no departing selection */',/Back must restore the last reviewed sheet/],
+  ['untitled worksheet table',"table.setAttribute('aria-labelledby','active');",'',/Rendered worksheet table must reference its current heading/],
+  ['stale worksheet panel label',"panel.setAttribute('aria-labelledby',tabs.children[i].id);","panel.setAttribute('aria-labelledby',tabs.children[0].id);",
+    /Worksheet panel must be labelled by the current tab/],
   ['wrong filing fallback','id="download" href="../'+evidenceFile+'"','id="download" href="../'+treasuryFile+'"',/Filing archive download target/],
   ['duplicate embedded and archive downloads','  event.preventDefault();\n }catch{/* Leave the archive','  /* Do not cancel */\n }catch{/* Leave the archive',/Embedded download must not also trigger/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
@@ -564,4 +615,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (13 regression probes and 9 rejected source URLs).':'.'));
+  +(options['self-test']?' (15 regression probes and 9 rejected source URLs).':'.'));
