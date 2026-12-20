@@ -587,6 +587,74 @@ async function verifyReturnFromWorksheet(html){
   assert.equal(empty.n('grid-keyboard').hidden,true,'A rejected citation cannot advertise grid shortcuts');
 }
 
+async function verifyDepartureThroughSavedInput(html){
+  const proof=hrefs(brief).find(h=>h.includes('sheet=Cash%20and%20Debt&cell=C9'));
+  assert.ok(proof,'Brief must still provide the exact starting proof for the source-link round trip');
+  const prior=new URL(proof,entry);
+  prior.searchParams.set('review','pinned + local');
+  prior.hash='grid';
+  async function visit(url,sheet){
+    const page=openInlineViewer(html,url); await page.loaded(sheet); return page;
+  }
+  function sourceAnchor(page,caption){
+    const a=page.n('direct-saved-input').children.find(c=>c?.tag==='a'&&c.textContent.startsWith(caption));
+    assert.ok(a,caption+' remains a native anchor');
+    assert.equal(a.target,undefined,'Internal saved-source link stays same-tab by default');
+    return a;
+  }
+  function plainClick(link,overrides={}){
+    let prevented=false;
+    link.events.click?.({button:0,defaultPrevented:false,...overrides,
+      preventDefault(){prevented=true;}});
+    assert.equal(prevented,false,'Do not intercept native navigation or modifiers');
+  }
+
+  const original=await visit(prior,'Cash and Debt · 3 / 7');
+  original.clickCell('C10');
+  assert.equal(original.location.href,prior.href,'Cell inspection alone must not rewrite the original link');
+  const link=sourceAnchor(original,'Sources!C26 · Short-term debt');
+  const forward=new URL(link.href,prior);
+  for(const guarded of [{button:1},{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{defaultPrevented:true}]){
+    plainClick(link,guarded);
+    assert.equal(original.location.href,prior.href,'Modified, middle and cancelled clicks must not write browser history');
+  }
+  plainClick(link);
+  const departing=new URL(original.location.href);
+  assert.equal(departing.searchParams.get('cell'),'C10','Following an internal input must preserve the just-reviewed cell for Back/reload');
+  assert.equal(departing.searchParams.get('sheet'),'Cash and Debt');
+  assert.equal(departing.searchParams.get('review'),'pinned + local');
+  assert.equal(departing.hash,'#grid');
+  assert.equal(new URL(link.href,prior).href,forward.href,'Native destination href stays exact');
+  const receiving=await visit(forward,'Sources · 6 / 7');
+  assert.equal(receiving.n('cell-reference-text').value,cite(evidenceFile,'Sources','C26'));
+  const official=receiving.cell('E62').children[0];
+  assert.equal(official.events.click,undefined,'PDF anchors must not join viewer history logic');
+  assert.equal(official.target,'_blank');
+  assert.equal(receiving.location.href,forward.href);
+  const returned=await visit(departing,'Cash and Debt · 3 / 7');
+  assert.equal(returned.n('formula').textContent,"='Sources'!C26/1000000000");
+  assert.equal(returned.n('cell-reference-text').value,cite(evidenceFile,'Cash and Debt','C10'));
+  assert.equal((await visit(forward,'Sources · 6 / 7')).n('address').textContent,'C26');
+  const cold=await visit(prior,'Cash and Debt · 3 / 7');
+  assert.equal(cold.n('address').textContent,'C9','Fresh briefing URL stays at the originally cited cash cell');
+  plainClick(sourceAnchor(cold,'Sources!C19 · Cash and equivalents'));
+  assert.equal(cold.location.href,prior.href,'A source link from the original anchor must not replace history');
+
+  const treasuryStart=new URL('?book=treasury&sheet=Treasury%20Stress&cell=C34#grid',entry);
+  const treasury=await visit(treasuryStart,'Treasury Stress · 1 / 2');
+  treasury.clickCell('C17');
+  const input=sourceAnchor(treasury,'Filed Inputs!C8');
+  plainClick(input);
+  const treasuryPrior=new URL(treasury.location.href);
+  assert.equal(treasuryPrior.searchParams.get('book'),'treasury');
+  assert.equal(treasuryPrior.searchParams.get('cell'),'C17');
+  assert.equal(treasuryPrior.hash,'#grid');
+  const tInput=await visit(new URL(input.href,treasuryStart),'Filed Inputs · 2 / 2');
+  assert.equal(tInput.n('cell-reference-text').value,cite(treasuryFile,'Filed Inputs','C8'));
+  const tReturned=await visit(treasuryPrior,'Treasury Stress · 1 / 2');
+  assert.equal(tReturned.n('cell-reference-text').value,cite(treasuryFile,'Treasury Stress','C17'));
+}
+
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -689,6 +757,7 @@ async function verify(html){
   await verifyAmbiguousCitations(html);
   await verifySourceMeasureUnits(html);
   await verifyReturnFromWorksheet(html);
+  await verifyDepartureThroughSavedInput(html);
 }
 
 await verify(viewer);
@@ -732,6 +801,10 @@ const probes=[
   ['lost departing selection','history.replaceState(history.state,\'\',prior);','/* no departing selection */',/Back must restore the last reviewed sheet/],
   ['conflicting workbook selects a fallback',"if(view.getAll('book').length>1)","if(false)",/Ambiguous citation must show the specific warning|Ambiguous workbook must not pick an arbitrary download/],
   ['ambiguous worksheet renders a default grid',"if(issue)return;","if(ambiguousBook)return;",/Invalid route cannot label a substitute worksheet/],
+  ['internal input loses its source selection',"a.addEventListener('click',rememberInputDeparture);",'',
+    /Following an internal input must preserve the just-reviewed cell/],
+  ['modified internal link rewrites current history',"event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;\n // Leave the anchor",
+    "event.button!==0)return;\n // Leave the anchor",/Modified, middle and cancelled clicks must not write browser history/],
   ['no Escape return from grid',"if(e.key==='Escape'&&!e.defaultPrevented", "if(false&&e.key==='Escape'&&!e.defaultPrevented",
     /Unmodified Escape in the grid must return/],
   ['return leaves worksheet tab outside viewport',"activeTab.scrollIntoView({block:'nearest',inline:'nearest'});", '',
@@ -756,4 +829,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (21 regression probes and 9 rejected source URLs).':'.'));
+  +(options['self-test']?' (23 regression probes and 9 rejected source URLs).':'.'));

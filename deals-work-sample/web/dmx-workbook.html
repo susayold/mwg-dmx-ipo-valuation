@@ -132,7 +132,9 @@ function setDirectSavedInput(formula){
  if(!cell||cell[1]===''||cell[2])return;
  const field=(cells,address)=>cells.find(c=>c[0]===address)?.[1];
  function addLink(target,label){
-  const a=document.createElement('a');a.href=workbookCellHref(sheet.name,target);a.textContent=label;trace.append(a);
+  const a=document.createElement('a');a.href=workbookCellHref(sheet.name,target);a.textContent=label;
+  a.addEventListener('click',rememberInputDeparture);
+  trace.append(a);
  }
  const label=field(row,'B'+number);
  trace.append('Direct saved input (no recalculation): ');
@@ -260,16 +262,24 @@ function openSavedLocation(){
  if(view.getAll('sheet').length>1||view.getAll('cell').length>1){showBook(mode,null,'','This link repeats the worksheet or cell. No saved cell was selected.');return;}
  showBook(mode,view.get('sheet'),(view.get('cell')||'').trim().toUpperCase());
 }
+// Commit only a changed sheet/cell on a deliberate workbook navigation.
+function rememberDepartingSelection(from){
+ const address=sel?.dataset.addr??'';
+ if(!currentSheet||(currentSheet===openedSheet&&address===openedAddress))return;
+ const prior=new URL(from);
+ prior.searchParams.set('sheet',currentSheet);
+ if(address)prior.searchParams.set('cell',address);else prior.searchParams.delete('cell');
+ history.replaceState(history.state,'',prior);
+}
+function rememberInputDeparture(event){
+ if(event.defaultPrevented||event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+ // Leave the anchor navigation native, including when local history writes are blocked.
+ try{rememberDepartingSelection(location.href);}catch{}
+}
 picker.addEventListener('change',()=>{const mode=picker.value;
  try{
-  const url=new URL(location.href), address=sel?.dataset.addr??'';
-  // Commit only a changed sheet/cell when leaving a saved workbook.
-  if(currentSheet&&(currentSheet!==openedSheet||address!==openedAddress)){
-   const prior=new URL(url);
-   prior.searchParams.set('sheet',currentSheet);
-   if(address)prior.searchParams.set('cell',address);else prior.searchParams.delete('cell');
-   history.replaceState(history.state,'',prior);
-  }
+  const url=new URL(location.href);
+  rememberDepartingSelection(url);
   if(mode==='treasury')url.searchParams.set('book','treasury');else url.searchParams.delete('book');
   url.searchParams.delete('sheet');url.searchParams.delete('cell');
   history.pushState(null,'',url);
