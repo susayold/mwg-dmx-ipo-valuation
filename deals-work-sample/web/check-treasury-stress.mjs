@@ -26,11 +26,14 @@ assert.equal(evidence.length,3);
 assert.ok(evidence.every(k=>cell(k.get('sheet'),k.get('cell'))));
 const companion=links.filter(k=>k.has('book'));
 assert.deepEqual(companion.map(k=>[...k]),['C29','C34'].map(id=>[['book','treasury'],['sheet','Treasury Stress'],['cell',id]]));
-const thresholdAnchor=[...page.matchAll(/<a\b([^>]*)>([^<]+)<\/a>/g)]
-  .find(([,attrs])=>attrs.includes('href="./dmx-workbook.html?book=treasury&amp;sheet=Treasury%20Stress&amp;cell=C34"'));
-assert.match(thresholdAnchor?.[1]??'',/\btarget="_blank"/,'Saved C34 proof must leave the active scenario open');
-assert.match(thresholdAnchor?.[1]??'',/\brel="noopener"/,'Saved proof must not receive the scenario tab as opener');
-assert.match(thresholdAnchor?.[2]??'',/opens in a new tab/,'Announce the separate proof tab in the visible link');
+const workbookProofAnchors=[...page.matchAll(/<a\b([^>]*)>([^<]+)<\/a>/g)]
+  .filter(([,attrs])=>/\bhref="\.\/dmx-workbook\.html\?/.test(attrs));
+assert.equal(workbookProofAnchors.length,links.length,'Protect each existing saved workbook proof');
+for(const [,attrs,label] of workbookProofAnchors){
+  assert.match(attrs,/\btarget="_blank"/,'Saved workbook proof must leave the active scenario open: '+label);
+  assert.match(attrs,/\brel="noopener"/,'Saved proof must not receive the scenario tab as opener: '+label);
+  assert.match(label,/opens in a new tab/,'Announce the separate proof tab in the visible link');
+}
 const treasuryPacket=viewer.match(/<script id="treasury-data" type="application\/octet-stream">([^<]+)<\/script>/);
 assert.ok(treasuryPacket,'Treasury mode must contain its exact saved values');
 const treasury=JSON.parse(zlib.gunzipSync(Buffer.from(treasuryPacket[1].trim(),'base64')));
