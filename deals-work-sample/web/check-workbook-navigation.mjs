@@ -594,7 +594,7 @@ async function verifySourceMeasureUnits(html){
 }
 
 async function verifyReturnFromWorksheet(html){
-  assert.match(html,/<p id="grid-keyboard" class="grid-keyboard" hidden>Press Esc in the worksheet to return to its tab\.<\/p>/,
+  assert.match(html,/<p id="grid-keyboard" class="grid-keyboard" hidden>Arrow keys select adjacent cells\. Press Esc in the worksheet to return to its tab\.<\/p>/,
     'Grid keyboard return needs a visible instruction');
   assert.match(html,/<div class="grid" id="grid" role="region" tabindex="0" aria-labelledby="active" aria-describedby="grid-keyboard">/,
     'Grid must expose the keyboard hint as its description');
@@ -859,6 +859,43 @@ async function verifyColdProofFocus(html){
     }
   }
 }
+async function verifyWorksheetArrows(html){
+  const url=new URL('?sheet=Cash%20Conversion&cell=C18',entry);
+  const ui=openInlineViewer(html,url);
+  await ui.loaded('Cash Conversion · 4 / 7');
+  const grid=ui.n('grid');
+  const move=(target,from,key,flags={})=>{
+    let stopped=false;
+    target.closest=selector=>selector==='td'?from:null;
+    grid.events.keydown({target,key,preventDefault(){stopped=true;},...flags});
+    return stopped;
+  };
+  const path=cell=>'./dmx-workbook.html?sheet=Cash%20Conversion&cell='+cell;
+  const select=(cell,source,value)=>expectCell(ui,{file:evidenceFile,sheet:'Cash Conversion',cell,value,
+    formula:"='Sources'!"+source+"/1000000000",path:path(cell)});
+  const c18=ui.cell('C18');
+  c18.focus();
+  select('C18','C41','(6,757.022)');
+  assert.equal(move(c18,c18,'ArrowDown',{ctrlKey:true}),false);
+  assert.equal(move(ui.n('grid'),null,'ArrowDown'),false,'Grid itself must keep native scrolling');
+  assert.equal(move(ui.n('inside-proof-link'),c18,'ArrowDown'),false,'A nested link must keep native keyboard behavior');
+  assert.equal(move(c18,c18,'PageDown'),false,'PageDown remains native');
+  assert.equal(move(c18,c18,'ArrowDown'),true,'Arrow selects an adjacent saved cell instead of only scrolling');
+  select('C19','C42','3,062.601');
+  const c19=ui.cell('C19');
+  assert.equal(ui.focused,c19,'Logical selection and viewport focus must agree');
+  assert.deepEqual(Object.entries(c19.scrollOptions),[['block','nearest'],['inline','nearest']]);
+  assert.equal(ui.location.href,url.href,'Worksheet arrows do not write history');
+  assert.equal(move(c19,c19,'ArrowRight'),true);
+  select('D19','D42','5,598.412');
+  await ui.copyFormula();
+  assert.deepEqual(ui.copies,["='Sources'!D42/1000000000"],'Copy follows the arrow-selected exact formula');
+  const d19=ui.cell('D19');
+  assert.equal(move(d19,d19,'ArrowLeft'),true);
+  assert.equal(move(c19,c19,'ArrowUp'),true);
+  select('C18','C41','(6,757.022)');
+  assert.equal(move(c18,c18,'ArrowDown',{defaultPrevented:true}),false);
+}
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -964,6 +1001,7 @@ async function verify(html){
   await verifyReturnFromWorksheet(html);
   await verifyDepartureThroughSavedInput(html);
   await verifyColdProofFocus(html);
+  await verifyWorksheetArrows(html);
 }
 
 await verify(viewer);
@@ -1056,6 +1094,9 @@ const probes=[
   ['unknown explicit workbook silently falls back',
     "if(scope!==undefined&&scope!=='evidence'&&scope!=='treasury'){",
     "if(false&&scope!==undefined&&scope!=='evidence'&&scope!=='treasury'){",/Ambiguous citation must show the specific warning/],
+  ['worksheet arrows scroll without selecting',
+    "if(next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",
+    "if(false&&next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",/Arrow selects an adjacent saved cell/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
 ];
@@ -1070,5 +1111,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (26 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (27 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
