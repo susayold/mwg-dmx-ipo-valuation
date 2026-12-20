@@ -313,7 +313,12 @@ function openSavedLocation(){
  }
  const mode=scope==='treasury'?'treasury':'evidence';
  if(view.getAll('sheet').length>1||view.getAll('cell').length>1){showBook(mode,null,'','This link repeats the worksheet or cell. No saved cell was selected.');return;}
- showBook(mode,view.get('sheet'),(view.get('cell')||'').trim().toUpperCase());
+ const sheet=view.get('sheet');
+ if(view.has('cell')&&!sheet?.trim()){
+  showBook(mode,null,'','This cell citation needs a worksheet. No saved cell was selected. Open the workbook and choose a worksheet first.');
+  return;
+ }
+ showBook(mode,sheet,(view.get('cell')||'').trim().toUpperCase());
 }
 // Commit only a changed sheet/cell on a deliberate workbook navigation.
 function rememberDepartingSelection(from){

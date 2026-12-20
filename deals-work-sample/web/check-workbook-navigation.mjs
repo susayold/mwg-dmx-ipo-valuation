@@ -526,6 +526,25 @@ async function verifyAmbiguousCitations(html){
     '?book=treasury&book=treasury&sheet=Treasury%20Stress&cell=C34',
   ])await blocked(new URL(query,entry),null);
   await blocked(new URL('?sheet=Cash%20and%20Debt&cell=C9&cell=C10',entry),'evidence');
+  const missingWorksheet=/This cell citation needs a worksheet/;
+  for(const [scope,book] of [['','evidence'],['book=evidence&','evidence'],['book=treasury&','treasury']]){
+    for(const blank of ['','sheet=&','sheet=%20&']){
+      const url=new URL('?'+scope+blank+'cell=C9&tag=p&tag=q#grid',entry);
+      const view=await blocked(url,book,undefined,missingWorksheet);
+      const retry=new URL(view.n('citation-retry').attrs.href,url);
+      const recovered=openInlineViewer(html,retry);
+      await recovered.loaded(book==='treasury'?'Treasury Stress · 1 / 2':'Review · 1 / 7');
+      assert.equal(recovered.n('citation-issue').hidden,true);
+      noSelection(recovered);
+    }
+  }
+  for(const [query,title] of [['?sheet=Cash%20and%20Debt','Cash and Debt · 3 / 7'],
+    ['?book=treasury&sheet=Filed%20Inputs','Filed Inputs · 2 / 2']]){
+    const view=openInlineViewer(html,new URL(query,entry));
+    await view.loaded(title);
+    assert.equal(view.n('citation-issue').hidden,true,'Sheet-only bookmarks are not cell citations');
+    noSelection(view);
+  }
   const prior=new URL('?book=treasury&sheet=Filed%20Inputs&sheet=Treasury%20Stress&cell=C9&tag=p&tag=q#grid',entry);
   const ui=await blocked(prior,'treasury');
   ui.switchBook('evidence');
@@ -1127,6 +1146,9 @@ const probes=[
   ['unknown explicit workbook silently falls back',
     "if(scope!==undefined&&scope!=='evidence'&&scope!=='treasury'){",
     "if(false&&scope!==undefined&&scope!=='evidence'&&scope!=='treasury'){",/Ambiguous citation must show the specific warning/],
+  ['cell without a worksheet takes the same address on the first tab',
+    "if(view.has('cell')&&!sheet?.trim()){",
+    "if(false&&view.has('cell')&&!sheet?.trim()){",/Ambiguous citation must show the specific warning/],
   ['worksheet arrows scroll without selecting',
     "if(next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",
     "if(false&&next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",/Arrow selects an adjacent saved cell/],
@@ -1147,4 +1169,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (29 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
+  +(options['self-test']?' (30 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
