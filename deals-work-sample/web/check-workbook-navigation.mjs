@@ -664,6 +664,39 @@ async function verifyDepartureThroughSavedInput(html){
   assert.equal(tReturned.n('cell-reference-text').value,cite(treasuryFile,'Treasury Stress','C17'));
 }
 
+async function verifyTreasuryFilingCrossLinks(html){
+  const archived=new URL('file:///extracted/DMX-draft/deals-work-sample/web/dmx-workbook.html');
+  const matches=[
+    ['F8','C19','5,359,013,211,593','5'],
+    ['F9','C21','22,380,763,555,101','25'],
+    ['F10','C26','21,722,445,840,700','7'],
+  ];
+  const treasury=new URL('?book=treasury&sheet=Filed%20Inputs&cell=F8',archived);
+  const ui=openInlineViewer(html,treasury);
+  await ui.loaded('Filed Inputs · 2 / 2');
+  for(const [at,source,raw,pdfPage] of matches){
+    const address=at.slice(1), literal='Sources!'+source;
+    ui.clickCell(at);
+    expectCell(ui,{file:treasuryFile,sheet:'Filed Inputs',cell:at,value:literal,
+      path:'./dmx-workbook.html?book=treasury&sheet=Filed%20Inputs&cell='+at});
+    const a=ui.cell(at).children.find(el=>el.tag==='a');
+    assert.equal(a?.href,'./dmx-workbook.html?sheet=Sources&cell='+source,
+      'Treasury evidence literal must link to the exact filing cell');
+    assert.equal(a.textContent,literal,'Keep native cross-reference text');
+    assert.match(a.attrs['aria-label'],/in the filing workpaper \(opens in a new tab\)/);
+    assert.equal(a.target,'_blank');
+    assert.equal(a.rel,'noopener noreferrer');
+    assert.equal(a.events.click,undefined,'Do not alter the source tab history for a new-tab link');
+    assert.equal(ui.cell('C'+address).dataset.val,raw);
+    assert.match(ui.cell('E'+address).children[0].href,new RegExp('\\.pdf#page='+pdfPage+'$'),
+      'Preserve the native signed PDF hyperlink next to the cross-reference');
+    const filing=openInlineViewer(html,new URL(a.href,treasury));
+    await filing.loaded('Sources · 6 / 7');
+    expectCell(filing,{file:evidenceFile,sheet:'Sources',cell:source,value:raw,path:a.href});
+    assert.equal(filing.n('saved-display').textContent,'Unit: VND');
+  }
+  assert.equal(ui.location.href,treasury.href,'Selecting cross-reference cells does not rewrite the source tab');
+}
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -771,6 +804,31 @@ async function verify(html){
 }
 
 await verify(viewer);
+await verifyTreasuryFilingCrossLinks(viewer);
+async function verifyOutOfScopeTreasuryLiteralsStayInert(){
+  const packet=/<script id="treasury-data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const original=viewer.match(packet)?.[1];
+  assert.ok(original,'Treasury packet missing');
+  const altered=[
+    ['Filed Inputs',8,'F8','Sources!C21',''],
+    ['Filed Inputs',9,'F9','https://example.invalid/',''],
+    ['Filed Inputs',10,'F10','Sources!C26','=A1'],
+    ['Filed Inputs',8,'C8','Sources!C19',''],
+    ['Treasury Stress',8,'F8','Sources!C19',''],
+  ];
+  for(const [sheet,row,address,literal,formula] of altered){
+    const payload=JSON.parse(gunzipSync(Buffer.from(original,'base64')).toString('utf8'));
+    const cell=payload.sheets.find(s=>s.name===sheet).rows.find(r=>r[0]===row)[1].find(c=>c[0]===address);
+    assert.ok(cell,'Expected native probe cell '+sheet+'!'+address);
+    cell[1]=literal;cell[2]=formula;
+    const mutated=viewer.replace(original,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const route=new URL('?book=treasury&sheet='+encodeURIComponent(sheet)+'&cell='+address,entry);
+    const ui=openInlineViewer(mutated,route);
+    await ui.loaded(sheet+(sheet==='Filed Inputs'?' · 2 / 2':' · 1 / 2'));
+    assert.equal(ui.cell(address).children.some(c=>c.tag==='a'),false,
+      'Unexpected proof link for '+sheet+'!'+address+' = '+literal);
+  }
+}
 async function verifyUnsafeFilingLinksStayInert(){
   const packet=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
   const evidence=viewer.match(packet)?.[1];
@@ -834,11 +892,12 @@ const probes=[
 ];
 if(options['self-test']){
   await verifyUnsafeFilingLinksStayInert();
+  await verifyOutOfScopeTreasuryLiteralsStayInert();
   for(const [label,before,after,error] of probes){
     const mutant=viewer.replace(before,after);
     assert.notEqual(mutant,viewer,'Mutation not applied: '+label);
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links and offline filing briefing, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (24 regression probes and 9 rejected source URLs).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (24 regression probes, 9 rejected source URLs and 5 rejected treasury literals).':'.'));

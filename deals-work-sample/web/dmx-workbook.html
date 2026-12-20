@@ -152,6 +152,8 @@ function setDirectSavedInput(formula){
  }
  trace.hidden=false;
 }
+// Navigation only: these three saved treasury literals cite the separate filing workpaper.
+const treasuryFilingCells=new Map([['F8','C19'],['F9','C21'],['F10','C26']]);
 function tab(i){const sheet=data.sheets[i];currentSheet=sheet.name;
  byId('evidence-units').textContent=grid.dataset.book==='evidence'&&currentSheet==='Sources'
   ?'Source amounts use original units in column E. Comparison amounts follow the basis noted on each row.'
@@ -172,8 +174,10 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
   if(sourceUnit&&val&&(addr==='C'+row[0]||addr==='D'+row[0]))td.dataset.unit=sourceUnit;
  if(grid.dataset.book==='treasury'&&!val&&!f){td.classList.add('empty');td.tabIndex=-1;}
  const source=grid.dataset.book==='evidence'?sourceRegisterLink(sheet.name,addr,val,row[1]):null;
- const href=source?.href??(link&&grid.dataset.book==='treasury'&&link.startsWith('https://cdnv2-tmdt.dmx.vn/')?link:null);
- if(href){const a=document.createElement('a');a.href=href;a.textContent=val;a.target='_blank';a.rel='noopener noreferrer';if(source?.document)a.setAttribute('aria-label',val+': '+source.document);td.replaceChildren(a);}
+ const filingCell=grid.dataset.book==='treasury'&&sheet.name==='Filed Inputs'?treasuryFilingCells.get(addr):null;
+ const filingHref=filingCell&&!f&&val==='Sources!'+filingCell?'./dmx-workbook.html?sheet=Sources&cell='+filingCell:null;
+ const href=source?.href??filingHref??(link&&grid.dataset.book==='treasury'&&link.startsWith('https://cdnv2-tmdt.dmx.vn/')?link:null);
+ if(href){const a=document.createElement('a');a.href=href;a.textContent=val;a.target='_blank';a.rel='noopener noreferrer';if(source?.document)a.setAttribute('aria-label',val+': '+source.document);if(filingHref){const caption=val+' in the filing workpaper (opens in a new tab)';a.setAttribute('aria-label',caption);a.title=caption;}td.replaceChildren(a);}
  if(wide>1)td.colSpan=wide;if(tall>1)td.rowSpan=tall;
  if(sty){if(sty[0])td.style.backgroundColor=sty[0];if(sty[1])td.style.color=sty[1];if(sty[2])td.style.fontWeight='700';if(sty[3])td.style.fontStyle='italic';if(sty[4])td.style.textAlign=sty[4];if(sty[5])td.style.fontSize=sty[5]+'pt';if(sty[6])td.style.borderTop='1px solid '+sty[6];if(sty[7])td.style.borderBottom='1px solid '+sty[7];}
  cells.push(td);});});grid.append(table);
