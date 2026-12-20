@@ -185,6 +185,11 @@ if(row[2])tr.style.height=row[2]+'px';
   ?row[1].find(cell=>cell[0]==='E'+row[0])?.[1]:'';
 row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,link]=cell;td.dataset.addr=addr;td.dataset.val=val;td.dataset.formula=f;td.textContent=val;td.tabIndex=0;
   if(sourceUnit&&val&&(addr==='C'+row[0]||addr==='D'+row[0]))td.dataset.unit=sourceUnit;
+  // Preserve the native scales on the editable floor and its linked saved proof.
+  if(grid.dataset.book==='treasury'&&sheet.name==='Treasury Stress'&&val){
+   if(addr==='C12'&&row[1].some(c=>c[0]==='B12'&&c[1]==='Minimum operating cash (VND bn)'))td.dataset.unit='VND bn';
+   if(addr==='C29'&&sheet.rows.some(([n,c])=>n===24&&c.some(x=>x[0]==='B24'&&x[1]==='Modeled cash bridge (VND)')))td.dataset.unit='VND';
+  }
  if(grid.dataset.book==='treasury'&&!val&&!f){td.classList.add('empty');td.tabIndex=-1;}
  const source=grid.dataset.book==='evidence'?sourceRegisterLink(sheet.name,addr,val,row[1]):null;
  const filingCell=grid.dataset.book==='treasury'&&sheet.name==='Filed Inputs'?treasuryFilingCells.get(addr):null;

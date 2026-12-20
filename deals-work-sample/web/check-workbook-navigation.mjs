@@ -739,6 +739,41 @@ async function verifyAlteredShareMetadataStaysInert(){
     assert.equal(bad.n('direct-saved-input').hidden,true,'Do not add a note link to changed source metadata: '+address);
   }
 }
+async function verifyTreasuryProofUnits(html){
+  const url=new URL('file:///extracted/DMX-draft/deals-work-sample/web/dmx-workbook.html?book=treasury&sheet=Treasury%20Stress&cell=C29');
+  const ui=openInlineViewer(html,url);
+  await ui.loaded('Treasury Stress · 1 / 2');
+  expectCell(ui,{file:treasuryFile,sheet:'Treasury Stress',cell:'C29',value:savedTreasury.C29.value,
+    formula:savedTreasury.C29.formula,path:'./dmx-workbook.html?book=treasury&sheet=Treasury%20Stress&cell=C29'});
+  assert.equal(ui.n('saved-display').textContent,'Saved display: 331,057,535,528 · Unit: VND',
+    'Treasury headroom proof must expose its native whole-VND unit without the section heading');
+  ui.clickCell('C12');
+  assert.equal(ui.n('formula').textContent,'2,000.000');
+  assert.equal(ui.n('saved-display').textContent,'Unit: VND bn','Editable floor uses a different native scale');
+  ui.clickCell('C34');
+  assert.equal(ui.n('saved-display').textContent,'Saved display: 33.53%','Do not apply the cash unit to the percentage');
+  ui.clickCell('C28');
+  assert.equal(ui.n('saved-display').textContent,'Saved display: 13,192,280,455,878','Do not label neighboring rows by position');
+}
+async function verifyNativeTreasuryUnitVariants(){
+  const packet=/<script id="treasury-data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const stock=viewer.match(packet)?.[1];
+  assert.ok(stock);
+  const cases=[
+    [24,'B24','Modeled cash bridge','Saved display: 331,057,535,528'],
+    [29,'C29','','Saved display: (no displayed value)'],
+    [29,'C29','0','Saved display: 0 · Unit: VND'],
+  ];
+  for(const [row,cell,v,expected] of cases){
+    const payload=JSON.parse(gunzipSync(Buffer.from(stock,'base64')).toString('utf8'));
+    const changed=payload.sheets.find(s=>s.name==='Treasury Stress').rows.find(r=>r[0]===row)[1].find(c=>c[0]===cell);
+    changed[1]=v;
+    const draft=viewer.replace(stock,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const ui=openInlineViewer(draft,new URL('?book=treasury&sheet=Treasury%20Stress&cell=C29',entry));
+    await ui.loaded('Treasury Stress · 1 / 2');
+    assert.equal(ui.n('saved-display').textContent,expected,'Treasury unit handling for '+cell+' '+String(v));
+  }
+}
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -847,6 +882,7 @@ async function verify(html){
 
 await verify(viewer);
 await verifyShareCountNotePage(viewer);
+await verifyTreasuryProofUnits(viewer);
 await verifyTreasuryFilingCrossLinks(viewer);
 async function verifyOutOfScopeTreasuryLiteralsStayInert(){
   const packet=/<script id="treasury-data" type="application\/octet-stream">([^<]+)<\/script>/;
@@ -937,11 +973,12 @@ if(options['self-test']){
   await verifyUnsafeFilingLinksStayInert();
   await verifyOutOfScopeTreasuryLiteralsStayInert();
   await verifyAlteredShareMetadataStaysInert();
+  await verifyNativeTreasuryUnitVariants();
   for(const [label,before,after,error] of probes){
     const mutant=viewer.replace(before,after);
     assert.notEqual(mutant,viewer,'Mutation not applied: '+label);
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (24 regression probes, 9 rejected source URLs 5 rejected treasury literals and 4 rejected share metadata entries).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell/source focus and exact formula copy, ambiguous citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (24 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries and 3 Treasury unit variants).':'.'));
