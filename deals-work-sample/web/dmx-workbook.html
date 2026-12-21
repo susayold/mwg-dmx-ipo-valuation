@@ -32,7 +32,7 @@ main{padding:19px 0 38px}details{background:#fff;border:1px solid var(--line);bo
 <p class="foot" id="citation-issue" role="status" hidden><span id="citation-issue-text"></span> <a id="citation-retry" href="./dmx-workbook.html">Open without a cell citation</a></p>
 <details id="evidence-guide" open><summary>How to review the filing workpaper</summary><p>Start at Review. Go to IPO Bridge to trace the proceeds bases, or Cash Conversion to inspect inventory and aggregate payables cash-flow adjustments. Select a worksheet and cell to see its saved formula. This preview does not edit or recalculate.</p></details>
 <details id="treasury-guide" open hidden><summary>How to review the saved treasury example</summary><p>Open Treasury Stress to inspect the saved scenario and Filed Inputs to trace September amounts to the signed filing. In Excel, change the four amber inputs at C9:C12. The web preview does not edit or recalculate them.</p></details>
-<section class="surface" aria-label="Selected workbook"><div class="switch" role="tablist" aria-label="Excel worksheets" id="tabs"></div><div id="worksheet-panel" role="tabpanel" aria-labelledby="active"><div class="toolbar"><strong id="active"></strong><label for="find">Find on sheet <input id="find" type="search" placeholder="Cell, amount, or formula"></label><button id="next" type="button">Next match</button><span id="matches" role="status"></span></div>
+<section class="surface" aria-label="Selected workbook"><div class="switch" role="tablist" aria-label="Excel worksheets" id="tabs"></div><div id="worksheet-panel" role="tabpanel" aria-labelledby="active"><div class="toolbar" id="sheet-toolbar"><strong id="active"></strong><label for="find">Find on sheet <input id="find" type="search" placeholder="Cell, amount, or formula"></label><button id="next" type="button">Next match</button><span id="matches" role="status"></span></div>
 <p class="print-only print-explanation">This printout shows only the selected saved cell, if any. It does not recalculate Excel. Download the XLSX to review or print the full worksheet.</p><div class="formula" role="status"><span id="address" class="cellid">Cell</span><span id="cell-accessible-context" hidden></span><div><code id="formula" tabindex="-1">Select any cell to inspect it.</code><div id="saved-display" class="reference-context" hidden></div><p id="print-context" class="print-only" hidden></p></div></div><div class="cell-reference" aria-label="Selected cell citation"><p class="reference-context" id="reference-empty">Select a cell to get its Excel reference and reopen link.</p><div id="reference-controls" hidden><p class="reference-context" id="reference-context"></p><p id="print-reference" class="print-only"></p><a id="print-cell-source" class="print-only" hidden></a><p class="reference-context" id="direct-saved-input" hidden></p><div class="reference-row"><label for="cell-reference-text">Excel reference</label><input readonly disabled id="cell-reference-text" aria-describedby="reference-context reference-status"><button type="button" id="copy-reference" disabled>Copy reference</button><button type="button" id="copy-formula" hidden>Copy formula</button><a id="reopen-cell">Reopen locally</a><button type="button" id="focus-selected">Focus selected cell</button></div><p class="reference-status" id="reference-status" role="status"></p></div></div><div class="legend" id="evidence-legend"><span class="swatch" style="color:#006837">Source-linked</span><span class="swatch" style="background:#fff1d5">Needs review</span><span id="evidence-units">Amounts in VND bn unless noted.</span></div><div class="legend" id="treasury-legend" hidden><span class="swatch" style="color:#0000c0;background:#fff0c9">Editable in Excel only</span><span class="swatch" style="color:#00623e">Source-linked</span><span>VND or VND bn as indicated on the sheet.</span></div><p id="grid-keyboard" class="grid-keyboard" hidden>Arrow keys select adjacent cells. Press Esc in the worksheet to return to its tab.</p><div class="grid" id="grid" role="region" tabindex="0" aria-labelledby="active" aria-describedby="grid-keyboard"></div></div></section>
 <div id="evidence-footer"><p class="foot">Draft filing-workpaper snapshot at Git commit <code>2d04bd19</code>. This page displays saved values and formulas without recalculating.</p><details class="provenance"><summary>Verify the filing-workpaper download</summary><p>SHA-256: <code>ea406f90cd3ea66e992677d31e41ed041f35e1a1d73875ed3eddb9f4448442a1</code></p></details></div>
 <div id="treasury-footer" hidden><p class="foot">Saved XLSX at draft commit <code>db272534</code>. The frozen workbook contains only four editable scenario controls. It does not replace the filing workpaper.</p><details class="provenance"><summary>Verify the treasury workbook download</summary><p>SHA-256: <code>e983c8e6d24abd4977343ebe105a9f3943149f98a0cd8ffcc06c2f6f8ec009f9</code></p></details></div></main>
@@ -457,7 +457,23 @@ function update(){
  idx=-1;
  byId('matches').textContent=v?matches.length+' match'+(matches.length===1?'':'es'):'';
 }
-find.addEventListener('input',update);find.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();byId('next').click();}});byId('next').onclick=()=>{if(!matches.length)return;idx=(idx+1)%matches.length;choose(matches[idx],false,true);byId('matches').textContent=(idx+1)+' of '+matches.length;};
+function revealFindResult(cell){
+ const before=cell.getBoundingClientRect(), sheet=grid.getBoundingClientRect(), toolbar=byId('sheet-toolbar');
+ const visible=before.top>=sheet.top&&before.bottom<=Math.min(sheet.bottom,window.innerHeight);
+ // Reveal the result in the worksheet, not at the expense of the focused Find control.
+ cell.scrollIntoView({block:visible?'nearest':'start',inline:'nearest',container:'nearest'});
+ const row=cell.getBoundingClientRect(), controls=toolbar.getBoundingClientRect();
+ if(controls.top<0||controls.bottom>window.innerHeight||row.top<0||row.bottom>window.innerHeight){
+  toolbar.scrollIntoView({block:'start',inline:'nearest'});
+ }
+}
+find.addEventListener('input',update);find.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();byId('next').click();}});
+byId('next').onclick=()=>{
+ if(!matches.length)return;
+ idx=(idx+1)%matches.length;const result=matches[idx];
+ choose(result);byId('matches').textContent=(idx+1)+' of '+matches.length;
+ revealFindResult(result);
+};
 byId('download').onclick=event=>{
  if(event.defaultPrevented||event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
  try{

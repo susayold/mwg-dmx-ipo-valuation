@@ -72,6 +72,7 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true,nav
     insertCell(){return this.insert('td');}
     select(){this.selected=true;}
     focus(){document.activeElement=this;}
+    getBoundingClientRect(){return this.bounds??{top:0,bottom:0};}
     scrollIntoView(options){this.scrollOptions=options;}
     click(event={button:0,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}}){
       const result=this.onclick?.(event);
@@ -97,7 +98,7 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true,nav
   let manualFormula='';
   const routeEvents=new Map(), stack=[url.href];
   let position=0;
-  const window={
+  const window={innerHeight:620,
     addEventListener(name,handler){routeEvents.set(name,handler);},
     getSelection(){return {selectAllChildren(node){manualFormula=node.textContent;}};},
     performance:{getEntriesByType(){return navigation.type?[{type:navigation.type}]:[];}},
@@ -1263,6 +1264,31 @@ async function verifyCashTieZero(html){
   await other.loaded('Checks · 7 / 7');
   assert.doesNotMatch(other.n('saved-display').textContent,/Saved numeric value/);
 }
+async function verifyFindViewport(html){
+  const ui=openInlineViewer(html,new URL('?sheet=Sources',entry));
+  await ui.loaded('Sources · 6 / 7');
+  const toolbar=ui.n('sheet-toolbar'), find=ui.n('find'), next=ui.n('next');
+  toolbar.bounds={top:120,bottom:160};
+  ui.n('grid').bounds={top:300,bottom:700};
+  ui.cell('E71').bounds={top:2600,bottom:2650};
+  find.focus();find.value='E71';find.events.input();
+  const event={key:'Enter',defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}};
+  find.events.keydown(event);
+  assert.equal(event.defaultPrevented,true);
+  assert.equal(ui.focused,find,'Find Enter must keep the reviewer’s keyboard focus');
+  assert.equal(ui.n('address').textContent,'E71');
+  assert.equal(ui.cell('E71').scrollOptions?.container,'nearest','Scroll the search result inside the worksheet, not the document');
+  assert.equal(ui.cell('E71').scrollOptions?.block,'start','A far evidence row should be revealed near the top');
+  assert.equal(toolbar.scrollOptions?.block,'start','Recover the viewport at the toolbar, not the evidence row');
+  toolboxReset();
+  ui.cell('D49').bounds={top:320,bottom:350};
+  find.value='D49';find.events.input();next.focus();next.click();
+  assert.equal(ui.focused,next,'Pointer/keyboard Next must not steal focus');
+  assert.equal(ui.n('address').textContent,'D49');
+  assert.equal(ui.cell('D49').scrollOptions?.block,'nearest','A visible result does not need a top jump');
+  assert.equal(toolbar.scrollOptions,undefined,'Visible Find and result do not need a document jump');
+  function toolboxReset(){delete toolbar.scrollOptions;}
+}
 async function verifyWholeVndFind(html){
   const filing=openInlineViewer(html,new URL('?sheet=Sources',entry));
   const treasury=openInlineViewer(html,new URL('?book=treasury&sheet=Filed%20Inputs',entry));
@@ -1496,6 +1522,7 @@ async function verify(html){
   await verifyCashTieZero(html);
   await verifyAlternateSourcePeriods(html);
   await verifyWholeVndFind(html);
+  await verifyFindViewport(html);
 }
 
 await verify(viewer);
@@ -1637,5 +1664,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+console.log('PASS: Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
   +(options['self-test']?' (38 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
