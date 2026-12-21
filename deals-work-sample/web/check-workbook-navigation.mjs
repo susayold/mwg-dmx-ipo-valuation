@@ -1443,8 +1443,69 @@ async function verifyFocusedCellContext(html){
   treasury.tab(0);
   assert.equal(treasury.n('cell-accessible-context').textContent,'');
 }
+async function verifyTradeStockBasis(html){
+  const ui=openInlineViewer(html,new URL('?sheet=Cash%20Conversion&cell=D31',entry));
+  await ui.loaded('Cash Conversion · 4 / 7');
+  const note='Reported quarter-end stocks. Not a target peg or a replacement for cash-flow WC.';
+  for(const [address,label,value,formula] of [
+    ['D31','Trade NWC proxy','13,452.072','=SUM(D28:D29)-D30'],
+    ['C31','Trade NWC proxy','18,167.653','=SUM(C28:C29)-C30'],
+    ['D30','Trade payables','9,701.594',"='Sources'!D49/1000000000"],
+    ['C30','Trade payables','11,578.501',"='Sources'!C49/1000000000"],
+    ['D29','Net inventory','22,759.102',"='Sources'!D48/1000000000"],
+    ['C29','Net inventory','29,349.905',"='Sources'!C48/1000000000"],
+    ['D28','Trade receivables','394.564',"='Sources'!D47/1000000000"],
+    ['C28','Trade receivables','396.249',"='Sources'!C47/1000000000"],
+  ]){
+    ui.clickCell(address);
+    const period=address[0]==='C'?'30 Sep 2026 closing balance (stock, not cash flow)':'2026 opening balance (stock, not cash flow)';
+    const basis=' · Unit: VND bn · Period: '+period+(address.endsWith('31')?' · '+note:'');
+    expectCell(ui,{file:evidenceFile,sheet:'Cash Conversion',cell:address,value,formula,
+      path:'./dmx-workbook.html?sheet=Cash%20Conversion&cell='+address});
+    assert.equal(ui.n('saved-display').textContent,'Saved display: '+value+basis,
+      'Detached trade stock keeps its native unit and period at '+address);
+    assert.equal(ui.n('print-context').textContent,label+basis,'Trade-stock print cannot lose its opening/closing basis');
+    assert.equal(ui.n('print-saved-value').textContent,'Saved display: '+value,'Print the untouched value separately from scope');
+    assert.equal(ui.n('print-saved-value').hidden,false);
+    assert.equal(ui.n('saved-display').getAttribute('data-print-stock'),'','Do not print the same scope twice');
+    assert.equal(ui.n('cell-accessible-context').textContent,label+basis);
+  }
+  ui.clickCell('D30');
+  const originalSource=ui.n('direct-saved-input').children.find(x=>x?.tag==='a');
+  assert.equal(originalSource?.href,'./dmx-workbook.html?sheet=Sources&cell=D49','Original opening stock source remains exact');
+  ui.clickCell('D19');
+  assert.equal(ui.n('saved-display').textContent,'Saved display: 5,598.412');
+  assert.equal(ui.n('print-context').textContent,'Payables cash effect · Period: 9M 2025','Upper comparative remains a cash flow');
+  assert.equal(ui.n('print-saved-value').hidden,true);
+  assert.equal(ui.n('saved-display').getAttribute('data-print-stock'),null,'Do not hide the ordinary printed amount');
+  assert.equal(ui.n('cell-accessible-context').textContent,'Payables cash effect · Period: 9M 2025');
+  assert.equal(ui.cell('D30').attrs['aria-describedby'],undefined,'Do not keep an old stock description');
+  ui.clickCell('E30');
+  assert.equal(ui.n('saved-display').hidden,true,'A blank lower cell does not acquire a stock unit');
+}
+
+async function verifyAlteredTradeStockMetadataStaysInert(){
+  const pattern=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const stock=viewer.match(pattern)?.[1];assert.ok(stock);
+  for(const [address,part,bad,selected] of [
+    ['B5',1,'Unscaled VND','D31'],['B26',1,'Receipts after the date','D31'],
+    ['C27',1,'30 Sep 2025','C31'],['D27',1,'9M 2025','D31'],
+    ['B31',1,'Target peg','D31'],['D31',2,'=SUM(D28:D29)+D30','D31'],
+    ['D30',2,"='Sources'!C49/1000000000",'D30'],['E31',1,'Target peg approved','D31'],
+  ]){
+    const payload=JSON.parse(gunzipSync(Buffer.from(stock,'base64')));
+    const cell=payload.sheets.find(s=>s.name==='Cash Conversion').rows.find(r=>r[0]===Number(address.slice(1)))[1].find(c=>c[0]===address);
+    cell[part]=bad;
+    const mutated=viewer.replace(stock,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const ui=openInlineViewer(mutated,new URL('?sheet=Cash%20Conversion&cell='+selected,entry));
+    await ui.loaded('Cash Conversion · 4 / 7');
+    assert.doesNotMatch(ui.n('saved-display').textContent,/Not a target peg/,'Do not infer the caveat from changed '+address);
+    if(address!=='E31')assert.doesNotMatch(ui.n('saved-display').textContent,/stock, not cash flow/,
+      'Do not infer a stock date/units from changed '+address);
+  }
+}
 async function verifyPrintEvidenceScope(html){
-  assert.match(html,/@media print\{\s*\.print-only:not\(\[hidden\]\)\{display:block\}\s*#grid,\.grid-keyboard,/,
+  assert.match(html,/@media print\{\s*\.print-only:not\(\[hidden\]\)\{display:block\}\s*#saved-display\[data-print-stock\]\{display:none\}\s*#grid,\.grid-keyboard,/,
     'Printing must omit the clipped workbook viewport and expose selected print evidence');
   assert.match(html,/This printout shows only the selected saved cell, if any\./,
     'The printout must not represent itself as a full worksheet');
@@ -1590,6 +1651,7 @@ async function verify(html){
 await verify(viewer);
 await verifyPrintEvidenceScope(viewer);
 await verifyFocusedCellContext(viewer);
+await verifyTradeStockBasis(viewer);
 await verifyShareCountNotePage(viewer);
 await verifyFrozenJulyLocalFallback(viewer);
 await verifyLeaseCommitmentNotePage(viewer);
@@ -1724,6 +1786,7 @@ if(options['self-test']){
   await verifyAlteredLeaseMetadataStaysInert();
   await verifyAlteredShareRollForwardStaysInert();
   await verifyAlteredReviewCalculationsStayInert();
+  await verifyAlteredTradeStockMetadataStaysInert();
   await verifyAlteredIpoUnitsStayInert();
   await verifyNativeTreasuryUnitVariants();
   for(const [label,before,after,error] of probes){
@@ -1732,5 +1795,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: Exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
+console.log('PASS: Exact trade stock period/scale, exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 8 rejected trade-stock provenance mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
