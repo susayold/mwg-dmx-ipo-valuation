@@ -21,9 +21,43 @@ const shown=[...page.matchAll(/<td class="num">([^<]+)<\/td>/g)].map(([,num])=>n
 assert.deepEqual(shown,['C9','C12','C10'].map(addr=>cell('Cash and Debt',addr)[1]));
 const links=[...page.matchAll(/href="(\.\/dmx-workbook\.html\?[^"#]+)"/g)]
   .map(([,local])=>new URL(local.replaceAll('&amp;','&'),'https://draft.invalid/').searchParams);
-const evidence=links.filter(k=>!k.has('book'));
-assert.equal(evidence.length,3);
-assert.ok(evidence.every(k=>cell(k.get('sheet'),k.get('cell'))));
+assert.equal(links.filter(k=>!k.has('book')).length,3,'Expected exactly three filed workbook proofs');
+// A nonblank cell can still be the wrong financial proof (e.g. total
+// investments instead of ordinary deposits). Bind each row to both records.
+const sourceProofs=[
+  ['Cash and equivalents · code 110','C9','C19','G61'],
+  ['Main time-deposit line · Note 5','C12','C21','G68'],
+  ['Short-term borrowings · code 321','C10','C26','G62'],
+];
+const filedRow=(html,label)=>{
+  const table=html.match(/<section\b[^>]*\bid="filed"[^>]*>([\s\S]*?)<\/section>/)?.[1]??'';
+  const rows=[...table.matchAll(/<tr>\s*<th scope="row">([^<]+)<\/th>([\s\S]*?)<\/tr>/g)]
+    .filter(([,heading])=>heading===label);
+  assert.equal(rows.length,1,'Expected one filed proof row: '+label);
+  return rows[0][0];
+};
+const checkFiledProofs=html=>{
+  for(const [label,addr,source,pdfCell] of sourceProofs){
+    assert.equal(cell('Cash and Debt',addr)[2],`='Sources'!${source}/1000000000`,
+      `Cash and Debt!${addr} must trace the right raw-VND amount for ${label}`);
+    const targets=[...filedRow(html,label).matchAll(/href="([^"]+)"/g)].map(([,href])=>href.replaceAll('&amp;','&'));
+    assert.equal(targets.length,2,'Expected one filed worksheet and one signed PDF for '+label);
+    const local=targets.find(href=>href.startsWith('./dmx-workbook.html?'));
+    assert.ok(local,'Filed workbook proof is missing: '+label);
+    assert.deepEqual([...new URL(local,'https://draft.invalid/').searchParams].sort(),
+      [['cell',addr],['sheet','Cash and Debt']],`Filed workbook proof for ${label} must reach Cash and Debt!${addr}`);
+    assert.ok(targets.includes(cell('Sources',pdfCell)[1]),'Filed PDF proof must match its source row: '+label);
+  }
+};
+checkFiledProofs(page);
+const depositProof=filedRow(page,sourceProofs[1][0]);
+const conflictingProof='<a href="./dmx-workbook.html?sheet=Cash%20and%20Debt&amp;cell=C11">Conflicting investment proof</a>';
+assert.throws(()=>checkFiledProofs(page.replace(depositProof,depositProof.replace('</td></tr>',conflictingProof+'</td></tr>'))),
+  /Expected one filed worksheet and one signed PDF for Main time-deposit/);
+assert.throws(()=>checkFiledProofs(page.replace(depositProof,depositProof.replace('cell=C12','cell=C11'))),
+  /Filed workbook proof.*must reach Cash and Debt!C12/);
+assert.throws(()=>checkFiledProofs(page.replace(depositProof,depositProof.replace('#page=25','#page=5'))),
+  /Filed PDF proof must match its source row: Main time-deposit/);
 const companion=links.filter(k=>k.has('book'));
 assert.deepEqual(companion.map(k=>[...k]),['C29','C34'].map(id=>[['book','treasury'],['sheet','Treasury Stress'],['cell',id]]));
 const workbookProofAnchors=[...page.matchAll(/<a\b([^>]*)>([^<]+)<\/a>/g)]
@@ -212,4 +246,4 @@ assert.equal(nodes['result-body'].hidden,false);
 assert.match(nodes['result-description'].textContent,/29 November 2026/);
 assert.equal(nodes['out-eligible'].textContent,'0.000');
 assert.equal(nodes['out-net'].textContent,'-7,502.210');
-console.log(`PASS: 3 filed balances and Excel links; ${thresholdChecks} break-even boundary pairs; 13 invalid inputs; UI opening/preset parity, stale-result, history-horizon, gap and recovery checks.`);
+console.log(`PASS: 3 filed balances with exact worksheet/PDF proof; ${thresholdChecks} break-even boundary pairs; 13 invalid inputs; UI opening/preset parity, stale-result, history-horizon, gap and recovery checks.`);
