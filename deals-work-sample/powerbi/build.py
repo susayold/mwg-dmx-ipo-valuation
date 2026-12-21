@@ -284,6 +284,21 @@ def build(repo):
         raise ValueError("PBIR semantic model path does not resolve")
     return out,{"9M_CFO_change_vnd":cfo,"9M_WC_swing_vnd":wc,"same_lines_change_vnd":n26-same,"issuer_headline_change_vnd":n26-headline,"basis_difference_vnd":amount_by_basis["juneEscrow"],"withheld":["adjusted net debt","debt availability","valuation and settlement"],"report_files":len(out),"input_sha256":{a.name:hashlib.sha256(a.read_bytes()).hexdigest() for a in (viewer,liquidity)}}
 
+def check_project(project, out):
+    for path,body in out.items():
+        target=project/path
+        if not target.is_file() or target.read_text(encoding="utf-8")!=body:
+            raise ValueError("generated file missing or differs: "+path)
+    # In PBIR a separate visual.json under definition/ is part of the report,
+    # even when every generated file is present. Ignore local files outside
+    # the native definition folders (for example Desktop's .pbi cache).
+    for folder,suffix in ((REPORT,".json"),(MODEL,".tmdl")):
+        observed={p.relative_to(project).as_posix() for p in (project/folder/"definition").rglob("*")
+                  if p.is_file() and p.suffix.lower()==suffix}
+        extra=sorted(observed-set(out))
+        if extra:
+            raise ValueError("unexpected project definition: "+", ".join(extra))
+
 if __name__=="__main__":
     a=argparse.ArgumentParser();a.add_argument("--repo",type=Path,default=Path(__file__).resolve().parents[2]);mode=a.add_mutually_exclusive_group();mode.add_argument("--write",type=Path);mode.add_argument("--check",type=Path);args=a.parse_args()
     out,result=build(args.repo)
@@ -292,10 +307,8 @@ if __name__=="__main__":
         for path,body in out.items():
             target=args.write/path;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(body,encoding="utf-8",newline="\n")
     if args.check:
-        for path,body in out.items():
-            target=args.check/path
-            if not target.is_file() or target.read_text(encoding="utf-8")!=body:
-                a.error("generated file missing or differs: "+path)
+        try: check_project(args.check,out)
+        except ValueError as e: a.error(str(e))
         result["matched_project_files"]=len(out)
     print(json.dumps(result,indent=2))
 

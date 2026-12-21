@@ -3,10 +3,11 @@
 import argparse,base64,gzip,json,re
 from pathlib import Path
 from unittest.mock import patch
-from build import build
+from tempfile import TemporaryDirectory
+from build import build, check_project, REPORT, MODEL
 a=argparse.ArgumentParser(); a.add_argument("--repo",type=Path,default=Path(__file__).resolve().parents[2])
 repo=a.parse_args().repo.resolve()
-_,v=build(repo)
+project,v=build(repo)
 for k,n in {"9M_CFO_change_vnd":-3481948948117,"9M_WC_swing_vnd":-6393805160408,"same_lines_change_vnd":6774043032823,"issuer_headline_change_vnd":-6541036967177,"basis_difference_vnd":13315080000000}.items(): assert v[k]==n
 orig=Path.read_text
 PAT=r'(<script id="data" type="application/octet-stream">)([^<]+)(</script>)'
@@ -69,5 +70,35 @@ reject_sources({w:lambda s:with_packet(s,lambda j:change_cell(j,"Sources","C19",
                "September liquidity feed Sources!C19 does not match original XLSX signed VND")
 reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","B20","Net cash placed in loans and deposits (CFS 23)")),
        "September liquidity feed Sources!B20 does not match original XLSX source metadata")
-print("PASS: 1 exact positive + 18 source mutations; no model, workpaper or website changes")
+# A stale PBIR visual can coexist with every expected source/project byte.
+with TemporaryDirectory() as tmp:
+    test_project=Path(tmp)
+    for relative,body in project.items():
+        f=test_project/relative
+        f.parent.mkdir(parents=True,exist_ok=True)
+        f.write_text(body,encoding="utf-8")
+    (test_project/"README.md").write_text("Local notes")
+    local=test_project/REPORT/".pbi"
+    local.mkdir()
+    (local/"localSettings.json").write_text("{}")
+    check_project(test_project,project)
+    [gate_path]=[p for p,body in project.items() if '"value": "AVAILABILITY UNVERIFIED' in body]
+    stale_visual=json.loads(project[gate_path])
+    stale_visual["name"]="752a43d08e16b39b726f"
+    stale_visual["visual"]["objects"]["general"][0]["properties"]["paragraphs"][0]["textRuns"][0]["value"]="STALE QA: Liquidity approved"
+    stale_paths={
+        Path(gate_path).parent.parent/stale_visual["name"]/"visual.json":json.dumps(stale_visual),
+        Path(MODEL)/"definition"/"tables"/"StaleMetric.tmdl":"table StaleMetric\n",
+    }
+    for path,text in stale_paths.items():
+        extra=test_project/path
+        extra.parent.mkdir(parents=True,exist_ok=True)
+        extra.write_text(text,encoding="utf-8")
+        try: check_project(test_project,project)
+        except ValueError as e:
+            assert "unexpected project definition: "+path.as_posix() in str(e)
+        else: raise AssertionError("Accepted a stale native definition: "+path.as_posix())
+        assert extra.read_text(encoding="utf-8")==text
+        extra.unlink()
+print("PASS: 1 exact positive + 18 source mutations + 2 stale project definitions; local notes/cache ignored")
 
