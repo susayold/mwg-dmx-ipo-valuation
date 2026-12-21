@@ -96,17 +96,35 @@ for(const {attrs,label} of signedFilingAnchors){
   assert.match(label,/opens in a new tab/,'Announce the separate signed PDF tab in the visible link');
 }
 for(const from of ['deals-portfolio.html','dmx-ipo-liquidity.html'])assert.match(read(from),/href="\.\/dmx-treasury-stress\.html"/);
-assert.match(page,/<noscript>[\s\S]*?331\.058bn modeled headroom[\s\S]*?bank-debt-only example is not evidence of funding[\s\S]*?<\/noscript>/);
+assert.match(page,/<noscript>[\s\S]*?331\.058bn modeled headroom[\s\S]*?bank-principal-only example excludes loan interest and bank fees and is not evidence of funding[\s\S]*?<\/noscript>/);
 assert.match(page,/Keep the 13 July valuation frozen/);
 const bankDebtScope=page.match(/<p\b[^>]*\bid="bank-debt-scope"[^>]*>([\s\S]*?)<\/p>/)?.[1];
-assert.match(bankDebtScope??'',/<strong>Bank debt only\.<\/strong>.*24 December 2026.*falls within the 90-day horizon but is not deducted here/);
+const checkPrincipalScope=text=>{
+ const note=text.match(/<p\b[^>]*\bid="bank-debt-scope"[^>]*>([\s\S]*?)<\/p>/)?.[1]??'';
+ assert.match(note,/<strong>Bank principal only\.<\/strong>[\s\S]*reported short-term borrowing principal \(code 321\)\. They exclude loan interest and bank fees\./,
+  'Treasury must say that principal is modeled and loan interest and bank fees are excluded');
+ assert.match(note,/96\.738bn of accrued borrowing interest at 30 September; that balance is not a payment schedule\./,
+  'Note 19 borrowing interest is a filed balance, not a cash due date');
+ const interestProof='https://staticfile.hsx.vn/Uploads/UploadDocuments/2508847/20261028%20-%20DMX%20-%20BCTC%20hop%20nhat%20Quy%203.2026%20V%20-%20Esign.pdf#page=34';
+ assert.ok(note.includes('href="'+interestProof+'" target="_blank" rel="noopener noreferrer">Signed Note 19, PDF p. 34 (opens in a new tab)'),
+  'Treasury must link the exact signed Note 19 without closing the live scenario');
+ return note;
+};
+const principalScope=checkPrincipalScope(page);
+assert.throws(()=>checkPrincipalScope(page.replace(principalScope,principalScope.replace('They exclude loan interest and bank fees.','They include loan interest and bank fees.'))),
+ /loan interest and bank fees are excluded/);
+assert.throws(()=>checkPrincipalScope(page.replace(principalScope,principalScope.replace('that balance is not a payment schedule','it falls due on the scenario horizon'))),
+ /filed balance, not a cash due date/);
+assert.throws(()=>checkPrincipalScope(page.replace(principalScope,principalScope.replace('#page=34','#page=35'))),
+ /link the exact signed Note 19/);
+assert.match(bankDebtScope??'',/24 December 2026.*falls within the 90-day horizon but is not deducted here/);
 const dividendNotice='https://staticfile.hsx.vn/Uploads/UploadDocuments/2518967/20261203%20-%20DMX%20-%20TB%20ngay%20DKCC%20tam%20ung%20co%20tuc%20bang%20tien%20mat%20nam%202026.pdf#page=1';
 assert.ok(bankDebtScope.includes('href="'+dividendNotice+'" target="_blank" rel="noopener noreferrer"'),
   'The outcome must link to the signed dividend notice without closing the live scenario');
 assert.ok(page.indexOf('id="result"')<page.indexOf('id="bank-debt-scope"')&&
   page.indexOf('id="bank-debt-scope"')<page.indexOf('id="result-body"'),
   'Bank-debt scope belongs by the live result, including when the result table is hidden');
-assert.match(page,/>Modeled cash and bank debt by selected horizon</);
+assert.match(page,/>Modeled cash and bank principal by selected horizon</);
 assert.doesNotMatch(page,/<(?:script|iframe|embed|object)\b[^>]*\b(?:src|data)=/i);
 
 // The initial browser controls and Worked example must match the pinned saved
