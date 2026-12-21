@@ -307,10 +307,40 @@ assert.throws(()=>checkSeptemberFinancing(source.replace(financing.event,financi
 assert.throws(()=>checkSeptemberFinancing(source.replace(financing.proof,financing.proof.replace(financing.workbookHref,
  financing.workbookHref.replace('cell=C21','cell=C28')))),
  /Financing evidence must link IPO Bridge!C21/);
+// Direct workbook handoff for the exact balance-sheet cash tie, not the adjacent CFS 70 control.
+const closingCheck=embedded.sheets.find(s=>s.name==='Checks').rows.find(([row])=>row===17)[1];
+const closingModel=embedded.sheets.find(s=>s.name==='Cash and Debt').rows;
+const entryCell=(rows,addr)=>rows.flatMap(([,cells])=>cells).find(([coordinate])=>coordinate===addr);
+assert.deepEqual(closingCheck.find(([a])=>a==='C17').slice(1,3),
+ ['0.000000',"='Cash and Debt'!C32-'Sources'!C19/1000000000"]);
+assert.equal(closingCheck.find(([a])=>a==='E17')[1],'Reported BS 110');
+assert.deepEqual(entryCell(closingModel,'C32').slice(1,3),[fmt(Number(cash)),'=SUM(C27:C31)']);
+assert.deepEqual(entryCell(closingModel,'C9').slice(1,3),[fmt(Number(cash)),"='Sources'!C19/1000000000"]);
+const cashTieCard=html=>{
+ const section=html.split('<section id="workbook">')[1]?.split('</section>')[0]??'';
+ const panel=section.match(/<h3>Distinguish cash from investments<\/h3>([\s\S]*?)<\/div>/)?.[1]??'';
+ const href=panel.match(/href="([^"]+)">Check the September closing cash tie \(C17\)<\/a>/)?.[1];
+ assert.ok(href,'The Cash and Debt audit card must link its September closing cash tie');
+ const local=new URL(href.replaceAll('&amp;','&'),'https://draft.invalid/case/');
+ assert.equal(local.origin+local.pathname,'https://draft.invalid/case/dmx-workbook.html','Cash tie must link the local signed-filing viewer');
+ assert.equal(local.hash,'');
+ assert.deepEqual([...local.searchParams],[['sheet','Checks'],['cell','C17']],
+  'Cash tie must open exactly Checks!C17 (BS 110), not the adjacent CFS 70 control or a scenario');
+ for(const address of ['C9','C10','C11'])assert.ok(panel.includes(`href="./dmx-workbook.html?sheet=Cash%20and%20Debt&amp;cell=${address}"`),
+  'Preserve the original Cash and Debt link at '+address);
+ assert.match(panel,/arithmetical agreement only, not usable cash or approval to change the valuation/,
+  'Cash tie must not approve liquidity or a valuation change');
+ return href;
+};
+const cashTieHref=cashTieCard(source);
+assert.throws(()=>cashTieCard(source.replace(cashTieHref,cashTieHref.replace('cell=C17','cell=C16'))),/exactly Checks!C17/);
+assert.throws(()=>cashTieCard(source.replace(cashTieHref,cashTieHref.replace('?sheet=','?book=treasury&amp;sheet='))),/exactly Checks!C17/);
+assert.throws(()=>cashTieCard(source.replace('Check the September closing cash tie','Check the June closing cash tie')),/must link its September/);
+assert.throws(()=>cashTieCard(source.replace('not usable cash or approval to change the valuation','now usable for debt')),/must not approve liquidity/);
 const deepLinks=[...source.matchAll(/href="(\.\/dmx-workbook\.html\?[^"]+)"/g)].map(x=>new URL(x[1].replaceAll('&amp;','&'),'https://draft.invalid/case/'));
 const workbookSection=source.split('<section id="workbook">')[1]?.split('</section>')[0]??'';
 const workbookLinks=[...workbookSection.matchAll(/href="\.\/dmx-workbook\.html\?[^"]+"/g)];
-assert.equal(workbookLinks.length,7,'Seven exact cells in the dedicated walkthrough');
+assert.equal(workbookLinks.length,8,'Eight exact cells in the dedicated walkthrough');
 const verified=deepLinks.map(link=>{
  const name=link.searchParams.get('sheet');
  const addr=link.searchParams.get('cell');
@@ -321,5 +351,5 @@ const verified=deepLinks.map(link=>{
  assert.ok(cell[1]!==''&&cell[1]!==null,'Workbook '+name+'!'+addr+' contains a saved value');
  return name+'!'+addr+': '+cell[1];
 });
-console.log('Checks passed: static evidence rows, filed Treasury coverage, same-period CFO/PAT, July plan and September financing lineage, both comparison bases, history and source links. No browser layout test in this script.');
+console.log('Checks passed: static evidence rows, filed Treasury coverage, same-period CFO/PAT, July plan, September financing and closing cash lineage, both comparison bases, history and source links. No browser layout test in this script.');
 console.log('Workpaper deep links:',verified.join(' · '));
