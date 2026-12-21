@@ -40,5 +40,11 @@ reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","C31","1,465,06
 reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","C21","22,380,763,555,102")),"Note 5 fails")
 reject(l,lambda s:s.replace("sepInvest:32769906535577","sepInvest:32769906535578"),"September does not tie")
 reject(l,lambda s:s.replace("juneEscrow:","juneCash:"),"Invalid liquidity amounts")
-print("PASS: 1 exact positive + 7 source mutations; no model, workpaper or website changes")
+# Exact opposite VND 1bn input drift leaves *both* totals and every generated
+# Power BI byte identical in the old builder. Test the individual filed lines.
+reject(l,lambda s:s.replace("juneCash:3541409737059,juneInvest:27813466977288",
+                            "juneCash:3542409737059,juneInvest:27812466977288"),"Reviewed June code 110")
+reject(l,lambda s:s.replace("juneInvest:27813466977288","juneInvest:27813466977289"),"Reviewed June code 120")
+reject(l,lambda s:s.replace("juneEscrow:13315080000000","juneEscrow:13315080000001"),"Reviewed June code 165")
+print("PASS: 1 exact positive + 10 source mutations; no model, workpaper or website changes")
 

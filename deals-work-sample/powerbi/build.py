@@ -91,6 +91,16 @@ def build(repo):
     gate(len(pairs)==5 and all(pairs),"Wrong basis keys, values or units")
     amount_by_basis={m[1]:int(m[2]) for m in pairs}
     gate(len(amount_by_basis)==5 and all(n>0 for n in amount_by_basis.values()),"Invalid liquidity amounts")
+    # Independent raw-VND anchors: reviewed consolidated 30 June 2026, PDF p. 8
+    # closing column, codes 110/120/165; p. 27 Note 4.2 confirms restricted escrow.
+    # Do not accept offsetting substitutions simply because the two aggregate bars tie.
+    june_filed={"juneCash": (110, 3_541_409_737_059),
+                "juneInvest": (120, 27_813_466_977_288),
+                "juneEscrow": (165, 13_315_080_000_000)}
+    for key,(code,filed_vnd) in june_filed.items():
+        web_vnd=amount_by_basis[key]
+        gate(web_vnd==filed_vnd,
+             f"Reviewed June code {code} does not tie: web {web_vnd:,} VND vs filed {filed_vnd:,} VND")
     gate(amount_by_basis["sepCash"]==amount("C",19) and amount_by_basis["sepInvest"]==amount("C",20),"Public web September does not tie to the workpaper")
     n26=amount_by_basis["sepCash"]+amount_by_basis["sepInvest"]; same=amount_by_basis["juneCash"]+amount_by_basis["juneInvest"]; headline=same+amount_by_basis["juneEscrow"]
     gate((n26-same)-(n26-headline)==amount_by_basis["juneEscrow"],"Escrow bridge fails")
