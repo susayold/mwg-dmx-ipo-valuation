@@ -1005,6 +1005,36 @@ async function verifyWorksheetArrows(html){
   select('C18','C41','(6,757.022)');
   assert.equal(move(c18,c18,'ArrowDown',{defaultPrevented:true}),false);
 }
+async function verifyPlainGridActivation(html){
+  const url=new URL('?sheet=Sources&cell=C52',entry);
+  const view=openInlineViewer(html,url);
+  await view.loaded('Sources · 6 / 7');
+  const grid=view.n('grid'), focused=view.cell('D52');
+  const keydown=(target,key,flags={},link=null)=>{
+    let consumed=false;
+    target.closest=selector=>selector==='td'?focused:selector==='a'?link:null;
+    grid.events.keydown({target,key,preventDefault(){consumed=true;},...flags});
+    return consumed;
+  };
+  focused.focus();
+  for(const [key,flag] of [[' ','shiftKey'],['Enter','ctrlKey'],['Enter','metaKey'],[' ','altKey'],[' ','defaultPrevented']]){
+    assert.equal(keydown(focused,key,{[flag]:true}),false,'Modified grid activation must not consume or change proof');
+    assert.equal(view.n('address').textContent,'C52');
+    assert.equal(view.n('formula').textContent,'1,267,722,000');
+    assert.match(view.n('direct-saved-input').children.find(a=>a?.tag==='a').href,/#page=37$/);
+    assert.equal(view.focused,focused,'A page shortcut does not move grid focus');
+    assert.equal(view.location.href,url.href);
+  }
+  const sourceLink=view.n('focused-source-link');
+  assert.equal(keydown(sourceLink,'Enter',{},sourceLink),false,'Nested source links keep native activation');
+  for(const key of ['Enter',' ']){
+    view.clickCell('C52');
+    assert.equal(keydown(focused,key),true,'Plain grid activation still inspects the focused cell');
+    assert.equal(view.n('address').textContent,'D52');
+    assert.equal(view.n('formula').textContent,'(blank)');
+  }
+}
+
 async function verifyCashTieZero(html){
   const route=cell=>new URL('?sheet=Cash%20and%20Debt&cell='+cell,entry);
   const formula=(sheet,cell,payload=html)=>openInlineViewer(payload,sheet==='debt'?route(cell):
@@ -1188,6 +1218,7 @@ async function verify(html){
   await verifyDepartureThroughSavedInput(html);
   await verifyColdProofFocus(html);
   await verifyWorksheetArrows(html);
+  await verifyPlainGridActivation(html);
   await verifyCashTieZero(html);
   await verifyAlternateSourcePeriods(html);
   await verifyWholeVndFind(html);
@@ -1290,6 +1321,9 @@ const probes=[
   ['cell without a worksheet takes the same address on the first tab',
     "if(view.has('cell')&&!sheet?.trim()){",
     "if(false&&view.has('cell')&&!sheet?.trim()){",/Ambiguous citation must show the specific warning/],
+  ['grid activation consumes modifier keys',
+    "!e.defaultPrevented&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&\n    !e.target.closest('a')",
+    "!e.target.closest('a')",/Modified grid activation must not consume/],
   ['worksheet arrows scroll without selecting',
     "if(next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",
     "if(false&&next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",/Arrow selects an adjacent saved cell/],
@@ -1312,4 +1346,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (32 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations and 9 Treasury unit variants).':'.'));
+  +(options['self-test']?' (33 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations and 9 Treasury unit variants).':'.'));

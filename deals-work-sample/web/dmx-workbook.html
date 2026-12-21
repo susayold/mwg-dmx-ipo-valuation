@@ -314,7 +314,8 @@ grid.addEventListener('keydown',e=>{
   }
   return;
  }
- if(!e.target.closest('a')&&(e.key==='Enter'||e.key===' ')){const c=e.target.closest('td');if(c){e.preventDefault();choose(c);}}
+ if(!e.defaultPrevented&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&
+    !e.target.closest('a')&&(e.key==='Enter'||e.key===' ')){const c=e.target.closest('td');if(c){e.preventDefault();choose(c);}}
 });
 // Only recognize equivalent ungrouped whole-VND proof, not dates, identifiers or other scales.
 function exactWholeVnd(cell,needle){
