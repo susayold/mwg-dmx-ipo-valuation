@@ -180,17 +180,17 @@ const embedded=JSON.parse(zlib.gunzipSync(Buffer.from(packet[1].trim(),'base64')
 // This is an accounting coverage ratio, not the bank-debt scenario or cash available at a due date.
 assert.equal(embedded.file,'DMX_Post_IPO_Workpaper.xlsx');
 const sourceCells=new Map(embedded.sheets.find(sheet=>sheet.name==='Sources').rows.flatMap(([,cells])=>cells.map(([address,value])=>[address,value])));
-const coverageInput=(row,label,role)=>{
+const filedWholeVnd=(row,label,role)=>{
  assert.equal(sourceCells.get('B'+row),label);
  assert.equal(sourceCells.get('E'+row),'VND');
  assert.equal(sourceCells.get('F'+row),role);
  const raw=sourceCells.get('C'+row);
- assert.match(raw,/^\d{1,3}(?:,\d{3})+$/, 'Coverage input must be a whole-VND balance: Sources!C'+row);
+ assert.match(raw,/^\d{1,3}(?:,\d{3})+$/, 'Filed input must be a whole-VND amount: Sources!C'+row);
  return BigInt(raw.replaceAll(',',''));
 };
-const cash=coverageInput(19,'Cash and equivalents, BS 110','BS-A');
-const holdings=coverageInput(20,'Short-term investments, BS 120','BS-A');
-const borrowing=coverageInput(26,'Short-term debt, BS 321','BS-L');
+const cash=filedWholeVnd(19,'Cash and equivalents, BS 110','BS-A');
+const holdings=filedWholeVnd(20,'Short-term investments, BS 120','BS-A');
+const borrowing=filedWholeVnd(26,'Short-term debt, BS 321','BS-L');
 assert.equal(cash,BigInt(filed.sepCash));
 assert.equal(holdings,BigInt(filed.sepInvest));
 assert.ok(borrowing>0n,'Coverage ratio requires positive filed short-term borrowings');
@@ -214,6 +214,39 @@ assert.throws(()=>checkTreasuryCoverage(source.replace(coverageCopy,coverageCopy
 assert.throws(()=>checkTreasuryCoverage(source.replace(coverageCopy,
  coverageCopy.replace(`>${coverageMultiple(cash+holdings)}×</strong>`,`>${coverageMultiple(cash)}×</strong>`))),
  /Treasury coverage ratios must tie to filed September BS codes/);
+// September financing cash and October debt use are different disclosures.
+const issueCash=Number(filedWholeVnd(13,'Cash from issuing shares (CFS 31)','CF-FIN'));
+assert.ok(Number.isSafeInteger(issueCash),'Signed code 31 cash must retain whole-VND precision');
+const ipo=embedded.sheets.find(x=>x.name==='IPO Bridge').rows.flatMap(([,cells])=>cells);
+const [,publishedCash,issueCashFormula]=ipo.find(([address])=>address==='C21');
+const [,octoberUse]=ipo.find(([address])=>address==='C28');
+assert.equal(issueCashFormula,"='Sources'!C13/1000000000");
+assert.equal(publishedCash,fmt(issueCash));
+assert.equal(sourceCells.get('G13'),'Reported financing cash at 30 Sep');
+assert.equal(sourceCells.get('B66'),'CF-FIN');
+const signedCashPdf=sourceCells.get('G66');
+assert.match(signedCashPdf,/\.pdf#page=11$/,'Code 31 ties to the signed financing statement page');
+const checkSeptemberFinancing=html=>{
+ const event=html.match(/<li>\s*<time datetime="2026-09-30">[^<]+<\/time>\s*<h3>Financing statement<\/h3>([\s\S]*?)<\/li>/)?.[1]??'';
+ assert.match(event,/\bnine-month\b/i,'September financing must state the signed cumulative period');
+ const amount=event.match(/\bcode 31\b[^<]*<strong>([0-9,.]+)bn<\/strong>/i)?.[1];
+ assert.equal(amount,publishedCash,'September financing timeline must match filed 9M code 31, not October debt use');
+ assert.ok(event.includes(`href="${signedCashPdf}"`),'September financing timeline must link signed code 31 evidence');
+ const proof=html.match(/<p data-proof="financing">([\s\S]*?)<\/p>/)?.[1]??'';
+ const workbookHref=proof.match(/href="(\.\/dmx-workbook\.html\?[^"]+)"/)?.[1];
+ assert.ok(workbookHref,'The financing evidence row must link the saved workbook cell');
+ const route=new URL(workbookHref.replaceAll('&amp;','&'),'https://draft.invalid/');
+ assert.equal(route.searchParams.size,2,'Financing evidence needs one sheet and one cell');
+ assert.deepEqual([route.searchParams.getAll('sheet'),route.searchParams.getAll('cell')],[['IPO Bridge'],['C21']],
+  'Financing evidence must link IPO Bridge!C21 (September code 31), not October debt use');
+ return {event,proof,workbookHref};
+};
+const financing=checkSeptemberFinancing(source);
+assert.throws(()=>checkSeptemberFinancing(source.replace(financing.event,financing.event.replace(`>${publishedCash}bn<`,`>${octoberUse}bn<`))),
+ /September financing timeline must match filed 9M code 31/);
+assert.throws(()=>checkSeptemberFinancing(source.replace(financing.proof,financing.proof.replace(financing.workbookHref,
+ financing.workbookHref.replace('cell=C21','cell=C28')))),
+ /Financing evidence must link IPO Bridge!C21/);
 const deepLinks=[...source.matchAll(/href="(\.\/dmx-workbook\.html\?[^"]+)"/g)].map(x=>new URL(x[1].replaceAll('&amp;','&'),'https://draft.invalid/case/'));
 const workbookSection=source.split('<section id="workbook">')[1]?.split('</section>')[0]??'';
 const workbookLinks=[...workbookSection.matchAll(/href="\.\/dmx-workbook\.html\?[^"]+"/g)];
@@ -228,5 +261,5 @@ const verified=deepLinks.map(link=>{
  assert.ok(cell[1]!==''&&cell[1]!==null,'Workbook '+name+'!'+addr+' contains a saved value');
  return name+'!'+addr+': '+cell[1];
 });
-console.log('Checks passed: static evidence rows, filed Treasury coverage, both comparison bases, history and source links. No browser layout test in this script.');
+console.log('Checks passed: static evidence rows, filed Treasury coverage, September financing lineage, both comparison bases, history and source links. No browser layout test in this script.');
 console.log('Workpaper deep links:',verified.join(' · '));
