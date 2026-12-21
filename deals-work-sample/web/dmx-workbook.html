@@ -131,6 +131,12 @@ function setSavedDisplay(td){
  if(printBasis)field.setAttribute('data-print-basis','');else field.removeAttribute('data-print-basis');
  field.textContent=[display,cashTieZero?'Saved numeric value: 0':'',unit?'Unit: '+unit:'',
   td?.dataset.period?'Period: '+td.dataset.period:'',basis].filter(Boolean).join(' · ');
+ if(td?.dataset.openingLendingProof){
+  const link=document.createElement('a');
+  link.href=td.dataset.openingLendingProof;link.target='_blank';link.rel='noopener noreferrer';
+  link.textContent='Signed Note 5, PDF p. 25 (opens in a new tab)';
+  field.append(' · ',link);
+ }
 }
 byId('focus-selected').addEventListener('click',()=>{
  if(!sel)return;
@@ -358,6 +364,7 @@ const tradeStockRows=new Map([
  [28,['Trade receivables',47]],[29,['Net inventory',48]],[30,['Trade payables',49]],[31,['Trade NWC proxy']],
 ]);
 const tradeStockNote='Reported quarter-end stocks. Not a target peg or a replacement for cash-flow WC.';
+const openingLendingNote5='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=25';
 function tab(i){const sheet=data.sheets[i];currentSheet=sheet.name;
  const native=(n,address)=>sheet.rows.find(r=>r[0]===n)?.[1].find(c=>c[0]===address)?.[1];
  const ipoComparisonTable=grid.dataset.book==='evidence'&&sheet.name==='IPO Bridge'&&
@@ -395,6 +402,18 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
     const current=headers?.find(cell=>cell[0]===column+'8')?.[1];
     if(current===table[column==='C'?0:1])td.dataset.printPeriod=current;
    }
+  }
+  // Note 5's opening total includes finance-company lending. Keep the native
+  // caption and value in the grid; qualify only this exact saved opening cell.
+  if(grid.dataset.book==='evidence'&&sheet.name==='Sources'&&addr==='D23'&&!f&&
+     val==='4,248,516,493,150'&&rowLabel==='Short-term loans and deposits to securities companies'&&
+     sourceUnit==='VND'&&native(23,'F23')==='INV'&&native(23,'G23')==='Note 5; total lending'&&
+     native(68,'B68')==='INV'&&native(68,'E68')==='Open source'&&native(68,'G68')===openingLendingNote5){
+   td.dataset.printLabel='Total short-term lending';
+   td.dataset.period=td.dataset.printPeriod='31 Dec 2025 opening';
+   td.dataset.printUnit='VND';
+   td.dataset.basis='Total short-term lending: VND 4,035.037bn to securities companies and VND 213.479bn to finance companies. Not securities-only.';
+   td.dataset.openingLendingProof=openingLendingNote5;
   }
   // Carry the exact native comparison and caution into the selected cell and its detached print.
   const ipoComparison=ipoComparisonTable&&ipoComparisons.get(addr);

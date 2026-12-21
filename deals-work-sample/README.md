@@ -68,6 +68,8 @@ Source: [DMX interim consolidated cash flow, lines 08–20](https://cdnv2-tmdt.d
 
 Use the filing workpaper as evidence for the signed period, not as a template for a new period. Arithmetic checks do not verify that all source figures are present. In an edited copy, formulas can read a blank source cell as zero.
 
+**Note 5 lending:** The 31 December 2025 opening figure in `Sources!D23` is total short-term lending despite the narrower row label: **VND 4,248.516bn** includes **4,035.037bn** to securities companies and **213.479bn** to finance companies. Use the [signed Note 5 split (PDF p. 25)](https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=25) for securities-only comparisons; `Cash and Debt!D14` correctly shows the total.
+
 ## 03 Evidence before repricing
 
 - **Settlement:** map escrow and bank value dates, the general ledger and lender confirmations. Do not infer that differences across reporting bases are fees; do not count the IPO or repayment twice.
