@@ -995,6 +995,54 @@ async function verifyAlteredLeaseMetadataStaysInert(){
     assert.deepEqual(ui.n('direct-saved-input').children,[]);
   }
 }
+async function verifyReviewCalculationProof(html){
+  const review=openInlineViewer(html,new URL('?sheet=Review&cell=C11',entry));
+  await review.loaded('Review · 1 / 7');
+  const trace=review.n('direct-saved-input');
+  for(const [cell,sheet,address,value,label] of [
+    ['C9','IPO Bridge','C11','13,315.080','Gross issue proceeds'],
+    ['C10','IPO Bridge','C16','13,215.080','Planned proceeds for debt'],
+    ['C11','IPO Bridge','C21','13,161.875','Cash from issuing shares (CFS 31)'],
+    ['C12','IPO Bridge','C28','13,206.647','Reported used for debt repayment'],
+    ['C15','Cash and Debt','C9','5,359.013','Cash and cash equivalents'],
+    ['C16','Cash and Debt','C10','21,722.446','Short-term debt'],
+    ['C17','Cash Conversion','C14','19.0%','CFO / net profit after tax'],
+  ]){
+    review.clickCell(cell);
+    expectCell(review,{file:evidenceFile,sheet:'Review',cell,value,formula:"='"+sheet+"'!"+address,
+      path:'./dmx-workbook.html?sheet=Review&cell='+cell});
+    assert.equal(trace.hidden,false,'Review summary must open its saved worksheet calculation at '+cell);
+    assert.deepEqual(trace.children.map(x=>x?.tag==='a'?[x.href,x.textContent]:x),[
+      'Saved workbook calculation (no recalculation): ',
+      ['./dmx-workbook.html?sheet='+encodeURIComponent(sheet)+'&cell='+address,sheet+'!'+address+' · '+label],
+    ]);
+    assert.equal(typeof trace.children[1].events.click,'function','Keep native same-workbook history and focus handling');
+  }
+  review.clickCell('D22');
+  assert.equal(review.n('formula').textContent,'WITHHELD');
+  assert.equal(trace.hidden,true,'Do not infer a valuation proof for a withheld output');
+  assert.deepEqual(trace.children,[]);
+}
+
+async function verifyAlteredReviewCalculationsStayInert(){
+  const packet=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const stock=viewer.match(packet)?.[1];assert.ok(stock);
+  for(const [sheet,row,address,part,replacement] of [
+    ['Review',11,'C11',2,"='IPO Bridge'!C28"],
+    ['IPO Bridge',21,'C21',0,'D21'],
+    ['IPO Bridge',21,'C21',1,'13,161.876'],
+    ['IPO Bridge',21,'C21',2,''],
+  ]){
+    const payload=JSON.parse(gunzipSync(Buffer.from(stock,'base64')));
+    payload.sheets.find(s=>s.name===sheet).rows.find(r=>r[0]===row)[1].find(c=>c[0]===address)[part]=replacement;
+    const modified=viewer.replace(stock,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const review=openInlineViewer(modified,new URL('?sheet=Review&cell=C11',entry));
+    await review.loaded('Review · 1 / 7');
+    assert.equal(review.n('address').textContent,'C11');
+    assert.equal(review.n('direct-saved-input').hidden,true,'Changed Review proof must stay inert: '+sheet+'!'+address);
+  }
+}
+
 async function verifyShareRollForwardProof(html){
   const url=new URL('?sheet=Checks&cell=C20',entry);
   const check=openInlineViewer(html,url);
@@ -1546,6 +1594,7 @@ await verifyShareCountNotePage(viewer);
 await verifyFrozenJulyLocalFallback(viewer);
 await verifyLeaseCommitmentNotePage(viewer);
 await verifyShareRollForwardProof(viewer);
+await verifyReviewCalculationProof(viewer);
 await verifyTreasuryProofUnits(viewer);
 await verifyTreasuryFilingCrossLinks(viewer);
 async function verifyOutOfScopeTreasuryLiteralsStayInert(){
@@ -1674,6 +1723,7 @@ if(options['self-test']){
   await verifyAlteredShareMetadataStaysInert();
   await verifyAlteredLeaseMetadataStaysInert();
   await verifyAlteredShareRollForwardStaysInert();
+  await verifyAlteredReviewCalculationsStayInert();
   await verifyAlteredIpoUnitsStayInert();
   await verifyNativeTreasuryUnitVariants();
   for(const [label,before,after,error] of probes){
@@ -1682,5 +1732,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
+console.log('PASS: Exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));

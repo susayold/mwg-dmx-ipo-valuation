@@ -154,10 +154,28 @@ function sourceRegisterLink(sheet,addr,val,row){
   return {href:url.href,document:row.find(cell=>cell[0]==='D'+number)?.[1]};
  }catch{return null;}
 }
-// Trace only this workbook's simple source-cell pulls and the exact outstanding-share boundary.
+// Exact first hops from the filing workpaper's Review summary into its owning worksheets.
+const reviewCalculations=new Map([
+ ['C9',['IPO Bridge','C11']],['C10',['IPO Bridge','C16']],['C11',['IPO Bridge','C21']],['C12',['IPO Bridge','C28']],
+ ['C15',['Cash and Debt','C9']],['C16',['Cash and Debt','C10']],['C17',['Cash Conversion','C14']],
+]);
+// Trace the approved saved calculations and source-cell pulls, never recalculate them.
 function setDirectSavedInput(formula,selectedAddress=''){
  const trace=byId('direct-saved-input');
  trace.hidden=true;trace.replaceChildren();
+ if(grid.dataset.book==='evidence'&&currentSheet==='Review'){
+  const calculation=reviewCalculations.get(selectedAddress);
+  if(!calculation)return;
+  const [name,address]=calculation;
+  if(formula!=="='"+name+"'!"+address)return;
+  const number=Number(address.slice(1));
+  const row=data.sheets.find(s=>s.name===name)?.rows.find(r=>r[0]===number)?.[1];
+  const target=row?.find(c=>c[0]===address), label=row?.find(c=>c[0]==='B'+number)?.[1];
+  if(!label||!target?.[1]||!target[2]||target[1]!==sel?.dataset.val)return;
+  trace.append('Saved workbook calculation (no recalculation): ');
+  addLink(name,address,name+'!'+address+' · '+label);
+  trace.hidden=false;return;
+ }
  // Offer the exact July model already included in the full repository, not a substitute current filing.
  if(grid.dataset.book==='evidence'&&currentSheet==='Sources'&&!formula&&selectedAddress==='E71'){
   const row=data.sheets.find(s=>s.name==='Sources')?.rows.find(r=>r[0]===71)?.[1];
