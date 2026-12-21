@@ -484,8 +484,21 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
      if(input?.[1]===val&&!input[2]&&source.some(c=>c[0]==='E'+number&&c[1]===spec.sourceUnit))td.dataset.unit=spec.unit;
     }
    }
-  // These two alternate-period handoffs use distinct signed scopes within the same filing.
+  // These source handoffs use distinct signed scopes and periods within the same filing.
   if(sourceUnit==='VND'&&val&&!f){
+   // This signed financing flow is not an opening payable or a funding-use attribution.
+   if(row[0]===27&&amountColumn&&rowLabel==='Cash dividends (CFS 36, signed)'&&
+      native(27,'F27')==='CF-FIN'&&native(27,'G27')==='Not a proxy for funding use'&&
+      native(7,'C7')==='Current'&&native(7,'D7')==='Comp / opening'&&
+      native(66,'B66')==='CF-FIN'&&native(66,'C66')==='9M 2026'&&
+      native(66,'G66')==='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=11'){
+    const current=addr==='C27';
+    if(val===(current?'(5,070,888,000,000)':'(4,000,000,000,000)')){
+     td.dataset.period=td.dataset.printPeriod=current?'9M 2026 cash paid':'9M 2025 comparative cash paid (not an opening balance)';
+     td.dataset.printUnit='VND';
+     td.dataset.basis='CFS 36 dividends paid. Not evidence of how IPO proceeds were used.';
+    }
+   }
    if(addr==='D42'&&row[1].some(c=>c[0]==='F42'&&c[1]==='CF-OP')&&
       row[1].some(c=>c[0]==='B42'&&c[1]==='Payables cash effect (CFS 11)'))td.dataset.period='9M 2025 comparative cash flow';
    if((addr==='C49'||addr==='D49')&&row[1].some(c=>c[0]==='F49'&&c[1]==='BS-L')&&
