@@ -469,6 +469,31 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
    td.dataset.basis='Total short-term lending: VND 4,035.037bn to securities companies and VND 213.479bn to finance companies. Not securities-only.';
    td.dataset.openingLendingProof=openingLendingNote5;
   }
+  // Keep the new principal-repayment handoff tied to signed CFS 34, not the IPO allocation.
+  if(grid.dataset.book==='evidence'&&((sheet.name==='Cash and Debt'&&addr==='C23')||
+      (sheet.name==='Sources'&&['C29','D29'].includes(addr)))){
+   const sources=data.sheets.find(s=>s.name==='Sources');
+   const sourceCell=(n,address)=>sources?.rows.find(r=>r[0]===n)?.[1].find(c=>c[0]===address);
+   const literal=(n,address)=>sourceCell(n,address)?.[1];
+   const current=addr!=='D29', main=sheet.name==='Cash and Debt';
+   const raw=sourceCell(29,current?'C29':'D29');
+   const expectedRaw=current?'(77,746,460,191,631)':'(56,855,746,562,042)';
+   const exactSource=literal(29,'B29')==='Principal repaid (CFS 34, signed)'&&literal(29,'E29')==='VND'&&
+    literal(29,'F29')==='CF-FIN'&&literal(29,'G29')==='Aggregate; not traced to IPO'&&
+    raw?.[1]===expectedRaw&&!raw[2]&&literal(66,'B66')==='CF-FIN'&&literal(66,'E66')==='Open source'&&
+    literal(66,'C66')==='9M 2026'&&literal(66,'G66')==='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=11';
+   const exactDisplay=main?rowLabel==='Principal repayment'&&native(23,'D23')==='9M'&&
+    native(23,'E23')==='Aggregate company borrowing and repayment. Not earmarked IPO disbursements.'&&
+    f==="='Sources'!C29/1000000000"&&val==='(77,746.460)':
+    !f&&val===expectedRaw&&native(7,'C7')==='Current'&&native(7,'D7')==='Comp / opening';
+   if(exactSource&&exactDisplay){
+    td.dataset.unit=td.dataset.printUnit=main?'VND bn':'VND';
+    td.dataset.printLabel=main?'Principal repayment (CFS 34)':rowLabel;
+    td.dataset.period=td.dataset.printPeriod=current?'9M 2026 cash paid':'9M 2025 comparative cash paid (not an opening balance)';
+    td.dataset.basis='Aggregate consolidated principal repaid. Not a record of IPO-funded disbursements.';
+    if(main)td.dataset.printBasis='true';
+   }
+  }
   // Carry the exact native comparison and caution into the selected cell and its detached print.
   const ipoComparison=ipoComparisonTable&&ipoComparisons.get(addr);
   if(ipoComparison&&val&&f===ipoComparison[0]&&rowLabel===ipoComparison[1]&&
