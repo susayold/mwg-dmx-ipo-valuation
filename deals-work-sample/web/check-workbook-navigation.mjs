@@ -1278,6 +1278,36 @@ async function verifyAlternateSourcePeriods(html){
     assert.equal(ui.n('saved-display').textContent,display,'Only the two verified alternate source periods are explicit');
   }
 }
+async function verifyFocusedCellContext(html){
+  const evidence=openInlineViewer(html,new URL('?sheet=Sources&cell=C49',entry));
+  await evidence.loaded('Sources · 6 / 7');
+  const expect=(ui,address,value,description)=>{
+    assert.equal(ui.n('formula').textContent,value,'Keep the accessible cell amount unchanged');
+    assert.equal(ui.cell(address).attrs['aria-describedby'],'cell-accessible-context',
+      'The active native amount must expose its scoped evidence description');
+    assert.equal(ui.n('cell-accessible-context').textContent,description);
+  };
+  expect(evidence,'C49','11,578,501,410,187','Trade payables, BS 311 · Unit: VND · Period: 30 Sep 2026 closing balance (not cash flow)');
+  evidence.clickCell('D49');
+  assert.equal(evidence.cell('C49').attrs['aria-describedby'],undefined,'No description tied to the prior active amount');
+  expect(evidence,'D49','9,701,594,456,166','Trade payables, BS 311 · Unit: VND · Period: 2026 opening balance (not cash flow)');
+  evidence.clickCell('D42');
+  assert.equal(evidence.cell('D49').attrs['aria-describedby'],undefined);
+  expect(evidence,'D42','5,598,412,163,235','Payables cash effect (CFS 11) · Unit: VND · Period: 9M 2025 comparative cash flow');
+  evidence.clickCell('D50');
+  assert.equal(evidence.cell('D42').attrs['aria-describedby'],undefined);
+  assert.equal(evidence.cell('D50').attrs['aria-describedby'],undefined,'Do not describe a blank like an amount');
+  assert.equal(evidence.n('cell-accessible-context').textContent,'');
+  const treasury=openInlineViewer(html,new URL('?book=treasury&sheet=Filed%20Inputs&cell=C9',entry));
+  await treasury.loaded('Filed Inputs · 2 / 2');
+  expect(treasury,'C9','22,380,763,555,101','Short-term bank time deposits only · Unit: VND · Period: 30 Sep 2026');
+  treasury.clickCell('D9');
+  assert.equal(treasury.cell('C9').attrs['aria-describedby'],undefined);
+  assert.equal(treasury.cell('D9').attrs['aria-describedby'],undefined,'No amounts or date bleed to the native source-label cell');
+  assert.equal(treasury.n('cell-accessible-context').textContent,'');
+  treasury.tab(0);
+  assert.equal(treasury.n('cell-accessible-context').textContent,'');
+}
 async function verifyPrintEvidenceScope(html){
   assert.match(html,/@media print\{\s*\.print-only:not\(\[hidden\]\)\{display:block\}\s*#grid,\.grid-keyboard,/,
     'Printing must omit the clipped workbook viewport and expose selected print evidence');
@@ -1426,6 +1456,7 @@ async function verify(html){
 
 await verify(viewer);
 await verifyPrintEvidenceScope(viewer);
+await verifyFocusedCellContext(viewer);
 await verifyShareCountNotePage(viewer);
 await verifyLeaseCommitmentNotePage(viewer);
 await verifyShareRollForwardProof(viewer);
@@ -1560,5 +1591,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+console.log('PASS: exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
   +(options['self-test']?' (38 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
