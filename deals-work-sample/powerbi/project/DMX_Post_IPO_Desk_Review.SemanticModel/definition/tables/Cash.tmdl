@@ -1,0 +1,60 @@
+table Cash
+
+	column 'Component'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Component
+
+	column 'Source code'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Source code
+
+	column 'Basis'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Basis
+
+	column '9M25 VND bn'
+		dataType: double
+		formatString: #,0.000
+		summarizeBy: none
+		sourceColumn: 9M25 VND bn
+
+	column '9M26 VND bn'
+		dataType: double
+		formatString: #,0.000
+		summarizeBy: none
+		sourceColumn: 9M26 VND bn
+
+	column 'Change VND bn'
+		dataType: double
+		formatString: #,0.000
+		summarizeBy: none
+		sourceColumn: Change VND bn
+
+	column 'Workbook source'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Workbook source
+
+	measure 'CFO change' = CALCULATE ( SELECTEDVALUE ( Cash[Change VND bn] ), Cash[Source code] = "20" )
+		formatString: #,0.000;(#,0.000);0.000
+
+	measure 'WC swing' = CALCULATE ( SUM ( Cash[Change VND bn] ), Cash[Basis] = "Cash-flow WC" )
+		formatString: #,0.000;(#,0.000);0.000
+
+	measure '9M26 CFO to PAT' = DIVIDE ( CALCULATE ( SELECTEDVALUE ( Cash[9M26 VND bn] ), Cash[Source code] = "20" ), CALCULATE ( SELECTEDVALUE ( Cash[9M26 VND bn] ), Cash[Source code] = "60" ) )
+		formatString: 0.0%;(0.0%);0.0%
+
+	measure 'Cash flow driver change' = CALCULATE ( SUM ( Cash[Change VND bn] ), KEEPFILTERS ( Cash[Source code] <> "20" && Cash[Source code] <> "60" ) )
+		formatString: #,0.000;(#,0.000);0.000
+
+	partition Cash = m
+		mode: import
+		source =
+			let
+			    Raw = #table({"Component", "Source code", "Basis", "9M25 VND bn", "9M26 VND bn", "Change VND bn", "Workbook source"}, {{"01  Before working capital", "08", "Cash before WC", 5431.276384011, 9489.346120969, 4058.069736958, "Sources!C39/D39"}, {"02  Receivables", "09", "Cash-flow WC", -1787.142895656, -1345.210437694, 441.932457962, "Sources!C40/D40"}, {"03  Inventory", "10", "Cash-flow WC", -2425.971868222, -6757.022425953, -4331.050557731, "Sources!C41/D41"}, {"04  Payables", "11", "Cash-flow WC", 5598.412163235, 3062.601350266, -2535.810812969, "Sources!C42/D42"}, {"05  Prepayments", "12", "Cash-flow WC", 15.039849176, 46.163601506, 31.12375233, "Sources!C43/D43"}, {"06  Cash interest paid", "14", "Taxes and financing cost", -607.452892374, -990.486843379, -383.033951005, "Sources!C44/D44"}, {"07  Cash tax paid", "15", "Taxes and financing cost", -1277.148937407, -2040.328511069, -763.179573662, "Sources!C45/D45"}, {"08  Reported operating cash", "20", "Statutory total", 4947.011802763, 1465.062854646, -3481.948948117, "Sources!C31/D31"}, {"09  Reported PAT", "60", "Statutory profit", 4198.25430004, 7700.791426292, 3502.537126252, "Sources!C38/D38"}}),
+			    Typed = Table.TransformColumnTypes(Raw, {{"Component", type text}, {"Source code", type text}, {"Basis", type text}, {"9M25 VND bn", type number}, {"9M26 VND bn", type number}, {"Change VND bn", type number}, {"Workbook source", type text}}, "en-US")
+			in
+			    Typed

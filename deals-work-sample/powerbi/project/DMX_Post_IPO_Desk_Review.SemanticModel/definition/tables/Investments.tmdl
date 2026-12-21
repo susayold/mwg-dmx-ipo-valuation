@@ -1,0 +1,31 @@
+table Investments
+
+	column 'September Note 5'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: September Note 5
+
+	column '30 September VND bn'
+		dataType: double
+		formatString: #,0.000
+		summarizeBy: none
+		sourceColumn: 30 September VND bn
+
+	column 'Workbook source'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Workbook source
+
+	column 'Diligence note'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Diligence note
+
+	partition Investments = m
+		mode: import
+		source =
+			let
+			    Raw = #table({"September Note 5", "30 September VND bn", "Workbook source", "Diligence note"}, {{"Time deposits", 22380.763555101, "Sources!C21", "Check availability, pledge and withdrawal conditions"}, {"Bonds", 8163.7064467, "Sources!C22", "Check issuer, marketability and maturities"}, {"Loans / deposits", 1745.805098161, "Sources!C23", "Check collection calendar and counterparties"}, {"INFY contracts", 479.631435615, "Sources!C24", "Separate from cash and ordinary time deposits"}}),
+			    Typed = Table.TransformColumnTypes(Raw, {{"September Note 5", type text}, {"30 September VND bn", type number}, {"Workbook source", type text}, {"Diligence note", type text}}, "en-US")
+			in
+			    Typed
