@@ -62,8 +62,17 @@ for(const {attrs,label} of signedFilingAnchors){
   assert.match(label,/opens in a new tab/,'Announce the separate signed PDF tab in the visible link');
 }
 for(const from of ['deals-portfolio.html','dmx-ipo-liquidity.html'])assert.match(read(from),/href="\.\/dmx-treasury-stress\.html"/);
-assert.match(page,/<noscript>[\s\S]*?331\.058bn modeled headroom/);
+assert.match(page,/<noscript>[\s\S]*?331\.058bn modeled headroom[\s\S]*?bank-debt-only example is not evidence of funding[\s\S]*?<\/noscript>/);
 assert.match(page,/Keep the 13 July valuation frozen/);
+const bankDebtScope=page.match(/<p\b[^>]*\bid="bank-debt-scope"[^>]*>([\s\S]*?)<\/p>/)?.[1];
+assert.match(bankDebtScope??'',/<strong>Bank debt only\.<\/strong>.*24 December 2026.*falls within the 90-day horizon but is not deducted here/);
+const dividendNotice='https://staticfile.hsx.vn/Uploads/UploadDocuments/2518967/20261203%20-%20DMX%20-%20TB%20ngay%20DKCC%20tam%20ung%20co%20tuc%20bang%20tien%20mat%20nam%202026.pdf#page=1';
+assert.ok(bankDebtScope.includes('href="'+dividendNotice+'" target="_blank" rel="noopener noreferrer"'),
+  'The outcome must link to the signed dividend notice without closing the live scenario');
+assert.ok(page.indexOf('id="result"')<page.indexOf('id="bank-debt-scope"')&&
+  page.indexOf('id="bank-debt-scope"')<page.indexOf('id="result-body"'),
+  'Bank-debt scope belongs by the live result, including when the result table is hidden');
+assert.match(page,/>Modeled cash and bank debt by selected horizon</);
 assert.doesNotMatch(page,/<(?:script|iframe|embed|object)\b[^>]*\b(?:src|data)=/i);
 
 const defaults={horizon:'30',due:'50',eligible:'35',reserve:'2000'};
@@ -74,6 +83,10 @@ const example=evaluate();
 assert.equal(example.headroom,331057535528n);
 assert.equal(example.minimum,7502209708757n);
 assert.equal(example.minimumBps,3353n);
+const december=evaluate({horizon:'90'});
+assert.equal(december.horizon,'29 December 2026');
+assert.equal(december.headroom,example.headroom,'The signed dividend notice does not change this bank-debt-only calculation');
+assert.equal(december.minimumBps,example.minimumBps);
 const stress=evaluate({eligible:'20'});
 assert.equal(stress.headroom,-3026056997737n);
 assert.equal(stress.minimum,example.minimum);
