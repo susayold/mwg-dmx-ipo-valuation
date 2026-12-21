@@ -337,6 +337,47 @@ assert.throws(()=>cashTieCard(source.replace(cashTieHref,cashTieHref.replace('ce
 assert.throws(()=>cashTieCard(source.replace(cashTieHref,cashTieHref.replace('?sheet=','?book=treasury&amp;sheet='))),/exactly Checks!C17/);
 assert.throws(()=>cashTieCard(source.replace('Check the September closing cash tie','Check the June closing cash tie')),/must link its September/);
 assert.throws(()=>cashTieCard(source.replace('not usable cash or approval to change the valuation','now usable for debt')),/must not approve liquidity/);
+// The lender-date gate compares the signed 9M repayment outflow and the later proceeds-only report.
+const checksDebtRepayment=(html)=>{
+ const panel=html.match(/<div class="gate" id="financing-review">([\s\S]*?)<\/div>/)?.[1]??'';
+ const proof=[...panel.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];
+ assert.equal(proof.length,2,'The lender-date gate must expose two separated repayment proofs');
+ const expected=[
+  ['Cash and Debt','C23','9M principal repayments (code 34)'],
+  ['IPO Bridge','C28','IPO funds reported used for debt through 23 Oct'],
+ ];
+ for(const [[,href,caption],[sheet,cell,label]] of proof.map((link,i)=>[link,expected[i]])){
+  const route=new URL(href.replaceAll('&amp;','&'),'https://draft.invalid/case/');
+  assert.equal(route.origin+route.pathname,'https://draft.invalid/case/dmx-workbook.html','Repayment proof must use the local filing viewer');
+  assert.equal(route.hash,'');
+  assert.deepEqual([...route.searchParams],[['sheet',sheet],['cell',cell]],'Repayment proof cannot substitute issuance, net debt or the other evidence basis');
+  assert.equal(caption,label,'Repayment proof must name its actual reporting basis');
+ }
+ assert.match(panel,/the consolidated principal cash outflow through 30 September.*cover only offering proceeds from the 30 June close/s,
+  'Keep the 9M group cash outflow and October offering-only scopes separate');
+ assert.match(panel,/Do not subtract one from the other: neither identifies lender value dates or the IPO-funded share booked by 30 Sep/,
+  'Do not infer lender dates or the amount of IPO-funded repayments through September');
+ return {panel,sep:proof[0][1],oct:proof[1][1]};
+};
+const cashRepayment=sourceCells.get('C29');
+assert.match(cashRepayment,/^\([1-9][\d,]+\)$/,'Signed CFS code 34 must remain an outflow');
+assert.equal(sourceCells.get('B29'),'Principal repaid (CFS 34, signed)');
+assert.equal(sourceCells.get('F29'),'CF-FIN');
+assert.equal(sourceCells.get('G29'),'Aggregate; not traced to IPO');
+assert.equal(sourceCells.get('C66'),'9M 2026');
+assert.deepEqual(entryCell(closingModel,'C23').slice(1,3),
+ [fmt(-Number(cashRepayment.slice(1,-1).replaceAll(',',''))).replace(/^-(.+)$/,'($1)'),"='Sources'!C29/1000000000"]);
+const reportedUse=filedWholeVnd(17,'Debt repayment, October use report','USE');
+assert.deepEqual(ipo.find(([a])=>a==='C28').slice(1,3),[fmt(Number(reportedUse)),"='Sources'!C17/1000000000"]);
+assert.equal(sourceCells.get('C60'),'23 Oct 2026');
+assert.match(sourceCells.get('G60'),/\.pdf#page=3$/);
+const {panel:repayments,sep:sepRepayments,oct:octUse}=checksDebtRepayment(source);
+for(const [href,wrong] of [[sepRepayments,sepRepayments.replace('cell=C23','cell=C24')],
+ [octUse,octUse.replace('cell=C28','cell=C21')],[sepRepayments,sepRepayments.replace('?sheet=','?book=treasury&amp;sheet=')]]){
+ assert.throws(()=>checksDebtRepayment(source.replace(repayments,repayments.replace(href,wrong))),/cannot substitute/);
+}
+assert.throws(()=>checksDebtRepayment(source.replace(repayments,repayments.replace('consolidated principal cash outflow through 30 September','IPO-only repayments in September'))),/Keep the 9M group/);
+assert.throws(()=>checksDebtRepayment(source.replace(repayments,repayments.replace('Do not subtract one from the other: neither identifies','Subtract one from the other to identify'))),/Do not infer lender dates/);
 const deepLinks=[...source.matchAll(/href="(\.\/dmx-workbook\.html\?[^"]+)"/g)].map(x=>new URL(x[1].replaceAll('&amp;','&'),'https://draft.invalid/case/'));
 const workbookSection=source.split('<section id="workbook">')[1]?.split('</section>')[0]??'';
 const workbookLinks=[...workbookSection.matchAll(/href="\.\/dmx-workbook\.html\?[^"]+"/g)];
@@ -351,5 +392,5 @@ const verified=deepLinks.map(link=>{
  assert.ok(cell[1]!==''&&cell[1]!==null,'Workbook '+name+'!'+addr+' contains a saved value');
  return name+'!'+addr+': '+cell[1];
 });
-console.log('Checks passed: static evidence rows, filed Treasury coverage, same-period CFO/PAT, July plan, September financing and closing cash lineage, both comparison bases, history and source links. No browser layout test in this script.');
+console.log('Checks passed: static evidence rows, filed Treasury coverage, same-period CFO/PAT, July plan, separate lender-date repayment proofs, September financing and closing cash lineage, both comparison bases, history and source links. No browser layout test in this script.');
 console.log('Workpaper deep links:',verified.join(' · '));
