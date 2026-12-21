@@ -75,7 +75,47 @@ assert.ok(page.indexOf('id="result"')<page.indexOf('id="bank-debt-scope"')&&
 assert.match(page,/>Modeled cash and bank debt by selected horizon</);
 assert.doesNotMatch(page,/<(?:script|iframe|embed|object)\b[^>]*\b(?:src|data)=/i);
 
-const defaults={horizon:'30',due:'50',eligible:'35',reserve:'2000'};
+// The initial browser controls and Worked example must match the pinned saved
+// workbook, not another hypothetical case that happens to pass model tests.
+const inputCells={horizon:'C9',due:'C10',eligible:'C11',reserve:'C12'};
+const savedCell=address=>exampleCells.find(([cell])=>cell===address)?.[1];
+const defaults=Object.fromEntries(Object.entries(inputCells).map(([key,addr])=>{
+  const value=savedCell(addr);
+  assert.equal(typeof value,'string',`saved Treasury Stress!${addr} is missing`);
+  return [key,value.replaceAll(',','').replace(/%$/,'')];
+}));
+const expectedOpening=m.parse(defaults);
+assert.ok(expectedOpening.terms,'Saved Treasury Stress assumptions must be valid');
+const attr=(attrs,name)=>attrs.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`))?.[1];
+const one=(html,pattern,id)=>{
+  const matches=[...html.matchAll(pattern)].filter(([,attrs])=>attr(attrs,'id')===id);
+  assert.equal(matches.length,1,`expected one treasury control #${id}`);
+  return matches[0];
+};
+const compareOpening=(inputs,description)=>{
+  const actual=m.parse(inputs);
+  assert.ok(actual.terms,`${description} contains invalid input: ${JSON.stringify(actual.errors)}`);
+  for(const [id,addr] of Object.entries(inputCells))
+    assert.equal(actual.terms[id==='reserve'?'floor':id],expectedOpening.terms[id==='reserve'?'floor':id],
+      `${description} #${id} must match saved Treasury Stress!${addr}`);
+};
+const readOpening=html=>{
+  const [,,horizonOptions]=one(html,/<select\b([^>]*)>([\s\S]*?)<\/select>/g,'horizon');
+  const options=[...horizonOptions.matchAll(/<option\b([^>]*)>/g)].map(([,attrs])=>attrs);
+  const selected=options.findLast(attrs=>/(?:^|\s)selected(?=\s|=|$)/.test(attrs))??options[0];
+  assert.ok(selected,'Treasury horizon must have a selectable value');
+  return Object.fromEntries(Object.keys(inputCells).map(id=>[id,attr(id==='horizon'
+    ?selected:one(html,/<input\b([^>]*)>/g,id)[1],'value')]));
+};
+const openingInputs=readOpening(page);
+compareOpening(openingInputs,'Treasury page opening');
+const alterEligibility=value=>page.replace(one(page,/<input\b([^>]*)>/g,'eligible')[0],
+  source=>source.replace(/\bvalue="[^"]*"/,`value="${value}"`));
+assert.throws(()=>compareOpening(readOpening(alterEligibility('20')),'Treasury page opening'),
+  /#eligible must match saved Treasury Stress!C11/);
+assert.throws(()=>compareOpening(readOpening(alterEligibility('')),'Treasury page opening'),
+  /contains invalid input:.*"eligible"/);
+compareOpening(readOpening(alterEligibility(defaults.eligible)),'Equivalent opening');
 const evaluate=override=>{
   const p=m.parse({...defaults,...override});assert.ok(p.terms,JSON.stringify(p.errors));return m.evaluate(p.terms);
 };
@@ -120,7 +160,7 @@ for(let due=0;due<=100;due+=5)for(let reserve=0;reserve<=8000;reserve+=500){
 
 // UI smoke: synthetic events, not a replacement for browser keyboard/layout QA.
 const nodes=Object.fromEntries([...page.matchAll(/\bid="([\w-]+)"/g)].map(([,id])=>[id,{
-  hidden:true, dataset:{}, attrs:{}, events:{}, value:defaults[id], textContent:'', focused:false,
+  hidden:true, dataset:{}, attrs:{}, events:{}, value:openingInputs[id], textContent:'', focused:false,
   addEventListener(name,run){this.events[name]=run;},setAttribute(k,v){this.attrs[k]=v;},
   removeAttribute(k){delete this.attrs[k];},focus(){this.focused=true;},
 }]));
@@ -153,6 +193,9 @@ assert.equal(nodes['result-body'].hidden,false);
 assert.match(nodes['result-description'].textContent,/29 November 2026/);
 browserReturn(true);flush();
 assert.equal(nodes['result-body'].hidden,false,'An already current BFCache result must stay visible');
+nodes['case-example'].events.click();
+compareOpening(Object.fromEntries(Object.keys(inputCells).map(id=>[id,nodes[id].value])),'Worked example preset');
+assert.equal(nodes.headroom.textContent,'331.058 VND bn');
 nodes['case-stress'].events.click();
 assert.equal(nodes.result.dataset.state,'gap');
 assert.equal(nodes.headroom.textContent,'3,026.057 VND bn');
@@ -169,4 +212,4 @@ assert.equal(nodes['result-body'].hidden,false);
 assert.match(nodes['result-description'].textContent,/29 November 2026/);
 assert.equal(nodes['out-eligible'].textContent,'0.000');
 assert.equal(nodes['out-net'].textContent,'-7,502.210');
-console.log(`PASS: 3 filed balances and Excel links; ${thresholdChecks} break-even boundary pairs; 13 invalid inputs; UI stale-result, history-horizon, gap and recovery checks.`);
+console.log(`PASS: 3 filed balances and Excel links; ${thresholdChecks} break-even boundary pairs; 13 invalid inputs; UI opening/preset parity, stale-result, history-horizon, gap and recovery checks.`);
