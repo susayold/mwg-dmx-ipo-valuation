@@ -17,7 +17,7 @@ main{padding:19px 0 38px}details{background:#fff;border:1px solid var(--line);bo
 .print-only{display:none}
 @media print{
  .print-only:not([hidden]){display:block}
- #saved-display[data-print-stock]{display:none}
+ #saved-display[data-print-basis]{display:none}
  #grid,.grid-keyboard,#book-picker,#tabs,.toolbar label,.toolbar button,#matches,.reference-row,#reference-status,#reference-empty,.legend .swatch,#evidence-guide,#treasury-guide,.kpis,#evidence-mode .btn,#treasury-mode .btn{display:none}
  .surface,.formula code{overflow:visible}
  .formula>div{min-width:0}
@@ -126,9 +126,9 @@ function setSavedDisplay(td){
   td.dataset.val==='–'&&td.dataset.formula==='=IF(ABS(C9-C32)<0.000001,0,"Check cash tie")';
  field.hidden=!hasFormula&&!unit;
  const display=hasFormula?'Saved display: '+(td.dataset.val===''?'(no displayed value)':td.dataset.val):'';
- const printStock=Boolean(td?.dataset.printStock&&display);
- printValue.hidden=!printStock;printValue.textContent=printStock?display:'';
- if(printStock)field.setAttribute('data-print-stock','');else field.removeAttribute('data-print-stock');
+ const printBasis=Boolean(td?.dataset.printBasis&&display);
+ printValue.hidden=!printBasis;printValue.textContent=printBasis?display:'';
+ if(printBasis)field.setAttribute('data-print-basis','');else field.removeAttribute('data-print-basis');
  field.textContent=[display,cashTieZero?'Saved numeric value: 0':'',unit?'Unit: '+unit:'',
   td?.dataset.period?'Period: '+td.dataset.period:'',basis].filter(Boolean).join(' · ');
 }
@@ -294,12 +294,20 @@ const ipoOperandUnits=new Map([
  ['C9',{label:'Actual shares allocated',input:'C9',sourceUnit:'shares',unit:'shares'}],
  ['C10',{label:'IPO offer price (VND/share)',input:'C8',sourceUnit:'VND per share',unit:'VND/share'}],
 ]);
+// The three native comparisons cross accounting/offer bases; no difference is a standalone fee.
+const ipoComparisons=new Map([
+ ['C23',['=C21-C16','Statement cash less July estimate','Comparison','A cross-basis comparison, not a confirmed expense category.']],
+ ['C30',['=C28-C21','October debt allocation less September CFS cash','Not a plug','Compare bases only. Reconciliation requires bank/GL and issuer support.']],
+ ['C31',['=C21-C11','Statement cash vs gross proceeds','Not a cost','Do not infer total issuance costs from this comparison.']],
+]);
 const tradeStockRows=new Map([
  [28,['Trade receivables',47]],[29,['Net inventory',48]],[30,['Trade payables',49]],[31,['Trade NWC proxy']],
 ]);
 const tradeStockNote='Reported quarter-end stocks. Not a target peg or a replacement for cash-flow WC.';
 function tab(i){const sheet=data.sheets[i];currentSheet=sheet.name;
  const native=(n,address)=>sheet.rows.find(r=>r[0]===n)?.[1].find(c=>c[0]===address)?.[1];
+ const ipoComparisonTable=grid.dataset.book==='evidence'&&sheet.name==='IPO Bridge'&&
+  native(5,'B5')==='VND bn except shares and offer price. Amounts below use the issuer’s reported basis.';
  const tradeStockTable=grid.dataset.book==='evidence'&&sheet.name==='Cash Conversion'&&
   native(5,'B5')==='VND bn unless stated. Reported consolidated comparisons, not management like-for-like.'&&
   native(26,'B26')==='Quarter-end trade working capital proxy'&&native(27,'C27')==='30 Sep 2026'&&native(27,'D27')==='Opening';
@@ -334,6 +342,15 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
     if(current===table[column==='C'?0:1])td.dataset.printPeriod=current;
    }
   }
+  // Carry the exact native comparison and caution into the selected cell and its detached print.
+  const ipoComparison=ipoComparisonTable&&ipoComparisons.get(addr);
+  if(ipoComparison&&val&&f===ipoComparison[0]&&rowLabel===ipoComparison[1]&&
+    row[1].some(c=>c[0]==='D'+row[0]&&c[1]===ipoComparison[2])&&row[1].some(c=>c[0]==='E'+row[0]&&c[1]===ipoComparison[3])){
+   td.dataset.unit=td.dataset.printUnit='VND bn';
+   td.dataset.printLabel=rowLabel;
+   td.dataset.basis=ipoComparison[2]+' · '+ipoComparison[3];
+   td.dataset.printBasis='true';
+  }
   // The lower Cash Conversion section uses stocks by balance date, not the 9M flow headers above it.
   const tradeStock=tradeStockTable&&tradeStockRows.get(row[0]);
   if(tradeStock&&amountColumn&&val&&rowLabel===tradeStock[0]){
@@ -342,7 +359,7 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
      '=SUM('+col+'28:'+col+'29)-'+col+'30';
    if(f===expected){
     td.dataset.unit=td.dataset.printUnit='VND bn';
-    td.dataset.printStock='true';
+    td.dataset.printBasis='true';
     td.dataset.period=td.dataset.printPeriod=col==='C'?'30 Sep 2026 closing balance (stock, not cash flow)':
      '2026 opening balance (stock, not cash flow)';
     if(row[0]===31&&native(31,'E31')===tradeStockNote)td.dataset.basis=tradeStockNote;

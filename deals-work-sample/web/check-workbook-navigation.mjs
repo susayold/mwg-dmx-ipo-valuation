@@ -1443,6 +1443,54 @@ async function verifyFocusedCellContext(html){
   treasury.tab(0);
   assert.equal(treasury.n('cell-accessible-context').textContent,'');
 }
+async function verifyIpoCrossBasisCautions(html){
+  const ui=openInlineViewer(html,new URL('?sheet=IPO%20Bridge&cell=C30',entry));
+  await ui.loaded('IPO Bridge · 2 / 7');
+  for(const [address,value,formula,caption,status,caution] of [
+    ['C23','(53.205)','=C21-C16','Statement cash less July estimate','Comparison','A cross-basis comparison, not a confirmed expense category.'],
+    ['C30','44.772','=C28-C21','October debt allocation less September CFS cash','Not a plug','Compare bases only. Reconciliation requires bank/GL and issuer support.'],
+    ['C31','(153.205)','=C21-C11','Statement cash vs gross proceeds','Not a cost','Do not infer total issuance costs from this comparison.'],
+  ]){
+    ui.clickCell(address);
+    expectCell(ui,{file:evidenceFile,sheet:'IPO Bridge',cell:address,value,formula,
+      path:'./dmx-workbook.html?sheet=IPO%20Bridge&cell='+address});
+    const qualifiers=' · Unit: VND bn · '+status+' · '+caution;
+    assert.equal(ui.n('saved-display').textContent,'Saved display: '+value+qualifiers,
+      'Detached IPO comparison must retain its native reporting-basis caution at '+address);
+    assert.equal(ui.n('print-context').textContent,caption+qualifiers);
+    assert.equal(ui.n('cell-accessible-context').textContent,caption+qualifiers);
+    assert.equal(ui.n('print-saved-value').textContent,'Saved display: '+value);
+    assert.equal(ui.n('saved-display').getAttribute('data-print-basis'),'','The caution is printed once');
+  }
+  ui.clickCell('C21');
+  assert.equal(ui.n('saved-display').textContent,'Saved display: 13,161.875','Do not describe the reported filing number as a residual');
+  assert.equal(ui.n('print-context').hidden,true);
+  assert.equal(ui.n('print-saved-value').hidden,true);
+  assert.equal(ui.cell('C31').attrs['aria-describedby'],undefined,'Remove the departing comparison description');
+  assert.equal(ui.n('direct-saved-input').children.find(x=>x?.tag==='a')?.href,
+    './dmx-workbook.html?sheet=Sources&cell=C13');
+}
+
+async function verifyAlteredIpoCrossBasisCautionsStayInert(){
+  const pattern=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const stock=viewer.match(pattern)?.[1];assert.ok(stock);
+  for(const [address,part,replacement,selected] of [
+    ['B5',1,'Whole VND','C30'], ['C23',2,'=C16-C21','C23'], ['B30',1,'Confirmed cash available','C30'],
+    ['D30',1,'Plug','C30'], ['E31',1,'Confirmed issuance costs','C31'], ['C31',1,'','C31'],
+  ]){
+    const payload=JSON.parse(gunzipSync(Buffer.from(stock,'base64')));
+    const row=payload.sheets.find(s=>s.name==='IPO Bridge').rows.find(r=>r[0]===Number(address.slice(1)))[1];
+    row.find(c=>c[0]===address)[part]=replacement;
+    const mutated=viewer.replace(stock,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const ui=openInlineViewer(mutated,new URL('?sheet=IPO%20Bridge&cell='+selected,entry));
+    await ui.loaded('IPO Bridge · 2 / 7');
+    assert.equal(ui.n('address').textContent,selected);
+    assert.equal(ui.n('print-context').hidden,true,'Do not infer an IPO caution from changed native '+address);
+    assert.equal(ui.n('print-saved-value').hidden,true);
+    assert.equal(ui.n('saved-display').getAttribute('data-print-basis'),null);
+  }
+}
+
 async function verifyTradeStockBasis(html){
   const ui=openInlineViewer(html,new URL('?sheet=Cash%20Conversion&cell=D31',entry));
   await ui.loaded('Cash Conversion · 4 / 7');
@@ -1467,7 +1515,7 @@ async function verifyTradeStockBasis(html){
     assert.equal(ui.n('print-context').textContent,label+basis,'Trade-stock print cannot lose its opening/closing basis');
     assert.equal(ui.n('print-saved-value').textContent,'Saved display: '+value,'Print the untouched value separately from scope');
     assert.equal(ui.n('print-saved-value').hidden,false);
-    assert.equal(ui.n('saved-display').getAttribute('data-print-stock'),'','Do not print the same scope twice');
+    assert.equal(ui.n('saved-display').getAttribute('data-print-basis'),'','Do not print the same scope twice');
     assert.equal(ui.n('cell-accessible-context').textContent,label+basis);
   }
   ui.clickCell('D30');
@@ -1477,7 +1525,7 @@ async function verifyTradeStockBasis(html){
   assert.equal(ui.n('saved-display').textContent,'Saved display: 5,598.412');
   assert.equal(ui.n('print-context').textContent,'Payables cash effect · Period: 9M 2025','Upper comparative remains a cash flow');
   assert.equal(ui.n('print-saved-value').hidden,true);
-  assert.equal(ui.n('saved-display').getAttribute('data-print-stock'),null,'Do not hide the ordinary printed amount');
+  assert.equal(ui.n('saved-display').getAttribute('data-print-basis'),null,'Do not hide the ordinary printed amount');
   assert.equal(ui.n('cell-accessible-context').textContent,'Payables cash effect · Period: 9M 2025');
   assert.equal(ui.cell('D30').attrs['aria-describedby'],undefined,'Do not keep an old stock description');
   ui.clickCell('E30');
@@ -1505,7 +1553,7 @@ async function verifyAlteredTradeStockMetadataStaysInert(){
   }
 }
 async function verifyPrintEvidenceScope(html){
-  assert.match(html,/@media print\{\s*\.print-only:not\(\[hidden\]\)\{display:block\}\s*#saved-display\[data-print-stock\]\{display:none\}\s*#grid,\.grid-keyboard,/,
+  assert.match(html,/@media print\{\s*\.print-only:not\(\[hidden\]\)\{display:block\}\s*#saved-display\[data-print-basis\]\{display:none\}\s*#grid,\.grid-keyboard,/,
     'Printing must omit the clipped workbook viewport and expose selected print evidence');
   assert.match(html,/This printout shows only the selected saved cell, if any\./,
     'The printout must not represent itself as a full worksheet');
@@ -1649,6 +1697,7 @@ async function verify(html){
 }
 
 await verify(viewer);
+await verifyIpoCrossBasisCautions(viewer);
 await verifyPrintEvidenceScope(viewer);
 await verifyFocusedCellContext(viewer);
 await verifyTradeStockBasis(viewer);
@@ -1788,6 +1837,7 @@ if(options['self-test']){
   await verifyAlteredReviewCalculationsStayInert();
   await verifyAlteredTradeStockMetadataStaysInert();
   await verifyAlteredIpoUnitsStayInert();
+  await verifyAlteredIpoCrossBasisCautionsStayInert();
   await verifyNativeTreasuryUnitVariants();
   for(const [label,before,after,error] of probes){
     const mutant=viewer.replace(before,after);
@@ -1795,5 +1845,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: Exact trade stock period/scale, exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 8 rejected trade-stock provenance mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
+console.log('PASS: Exact IPO cross-basis caller cautions, exact trade stock period/scale, exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 8 rejected trade-stock provenance mutations, 4 rejected IPO unit mutations, 6 rejected IPO-basis mutations and 9 Treasury unit variants).':'.'));
