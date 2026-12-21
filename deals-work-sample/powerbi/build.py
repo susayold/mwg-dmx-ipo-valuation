@@ -183,10 +183,10 @@ def build(repo):
     for i,(m,t) in enumerate(zip(("CFO change","WC swing","9M26 CFO to PAT"),("9M CFO change | VND bn","9M working-capital swing | VND bn","9M26 CFO / reported PAT"))):
         card(p1,f"cash{i}","Cash",m,t,(32+i*464,192,448,105),400+i,HOLD if i<2 else FG)
     visual(p1,"cfo_drivers","clusteredBarChart",(32,322,794,252),500,"Operating cash bridge | signed YoY component changes, VND bn",{"Category":{"projections":[fld("Cash","Component")]},"Y":{"projections":[fld("Cash","Cash flow driver change","Measure")]}},{"labels":obj(show=lit("true"),color=col(FG)),"dataPoint":obj(defaultColor=col(OK))})
-    tx(p1,"why","Inventory and supplier payables dominate",(852,322,556,48),520,22)
+    tx(p1,"why","Inventory and aggregate payables",(852,322,556,48),520,22)
     tx(p1,"cfo_action","More operating cash before working capital was more than offset by inventory cash use, less cash from payables, and higher cash interest and tax. Ask for SKU aging, sell-through and supplier settlement schedules. These are 9M signed cash effects, not balances or a standalone Q3 result.",(852,390,556,184),530,18,FG,white=True)
     table(p1,"cfs_register","Cash",[k for k,_ in cols],"Signed statement trace | subtotal and PAT rows are not incremental drivers",(32,598,1376,229),600)
-    tx(p1,"footer","Source: 30 Sep signed consolidated statements pp. 8 and 10. Reported figures are not like-for-like sales or unlevered cash flow.",(32,845,1376,40),650,14,MUTED)
+    tx(p1,"footer","Source: 30 Sep signed consolidated statements, PDF pp. 9 (PAT) and 10 (operating cash flow). Reported figures are not like-for-like sales or unlevered cash flow.",(32,845,1376,40),650,14,MUTED)
     tx(p2,"kicker","DEALS / POST-IPO LIQUIDITY     •     30 JUN VS 30 SEP 2026     •     VND BN",(32,18,1376,31),100,15,MUTED)
     tx(p2,"title","Điện Máy Xanh | Which liquidity basis?",(32,56,1376,54),200,35)
     tx(p2,"gate","AVAILABILITY UNVERIFIED   ·   The headline basis changes the direction, not the past cash.",(32,122,1376,50),300,20,HOLD,white=True)
