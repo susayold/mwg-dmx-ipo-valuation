@@ -20,6 +20,14 @@ assert.match(reportUse,/cumulative use from the 30 June offer close through 23 O
 assert.match(reportUse,/4dfa46ec924cbb67faaf0176b3470c8b\.pdf#page=3/,'Cumulative use is linked to the signed physical page 3');
 const fundingGate=source.match(/<div class="ledger-note">([\s\S]*?)<\/div>/)?.[1]??'';
 assert.match(fundingGate,/30 September reported cash and debt as the starting balances; do not add IPO proceeds again[\s\S]*value date after 30 September and it has not already been included/,'Use reported September balances and gate later repayments on value date and no double count');
+assert.match(source,/<div class="gate" id="cash-conversion-review" tabindex="-1">[\s\S]*<details class="numeric-table" id="quarter-cash-proof">/,'Evidence handoff can focus the cash-conversion gate');
+const quarterProof=source.match(/<details\b[^>]*\bid="quarter-cash-proof"[^>]*>([\s\S]*?)<\/details>/)?.[1]??'';
+assert.match(quarterProof,/<summary>[^<]+<\/summary>[\s\S]*implied from 9M minus H1[\s\S]*694\.378 inflow[\s\S]*1,413\.768 outflow[\s\S]*2,798\.777 more negative[\s\S]*690\.630[\s\S]*Not separately filed quarterly cash flow\. The prior-year H1 comparative was unreviewed\./,'Static proof preserves the implied quarter, signs, inventory offset and H1 assurance boundary');
+const quarterSources=[...quarterProof.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener noreferrer">[^<]+\bnew tab\)<\/a>/g)].map(m=>m[1]);
+assert.deepEqual(quarterSources,[
+ 'https://static2.vietstock.vn/vietstock/2026/9/3/20260828___dmx___bctc_hop_nhat__da_kiem_toan__v___esign.pdf#page=13',
+ 'https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10',
+],'The implied quarter links both signed cumulative cash-flow pages, without leaving the case');
 assert.ok(!/<script\s+src=/.test(source),'No external JS dependencies');
 const make=()=>({dataset:{},style:{},textContent:'',hidden:true,attributes:{},events:{},setAttribute(k,v){this.attributes[k]=v},addEventListener(k,fn){this.events[k]=fn}});
 const elements=Object.fromEntries(ids.map(id=>[id,make()]));
