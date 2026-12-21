@@ -186,6 +186,25 @@ function setDirectSavedInput(formula,selectedAddress=''){
   addLink(name,address,name+'!'+address+' · '+label);
   trace.hidden=false;return;
  }
+ // The reported opening amount ties to Note 36; the ordinary BS asset link stays on page 5.
+ if(grid.dataset.book==='evidence'&&currentSheet==='Sources'&&selectedAddress==='D20'&&!formula){
+  const rows=data.sheets.find(s=>s.name==='Sources')?.rows;
+  const asset=rows?.find(r=>r[0]===20)?.[1], register=rows?.find(r=>r[0]===61)?.[1];
+  const field=(row,address)=>row?.find(c=>c[0]===address)?.[1];
+  const balanceSheet='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=5';
+  if(field(asset,'B20')==='Short-term investments, BS 120'&&field(asset,'D20')==='25,246,515,124,040'&&
+     field(asset,'E20')==='VND'&&field(asset,'F20')==='BS-A'&&field(asset,'G20')==='Opening comparative reclassified'&&
+     field(register,'B61')==='BS-A'&&field(register,'C61')==='30 Sep 2026'&&
+     field(register,'D61')==='DMX consolidated balance sheet; assets, printed p. 3'&&
+     sourceRegisterLink('Sources','E61',field(register,'E61'),register)?.href===balanceSheet){
+   const note=document.createElement('a');
+   note.href='https://staticfile.hsx.vn/Uploads/UploadDocuments/2508847/20261028%20-%20DMX%20-%20BCTC%20hop%20nhat%20Quy%203.2026%20V%20-%20Esign.pdf#page=49';
+   note.textContent='Signed consolidated Note 36 on HOSE (PDF p. 49, printed p. 47; opens in a new tab)';
+   note.target='_blank';note.rel='noopener noreferrer';
+   trace.append('Reclassified 2026 opening balance; not the June balance or a cash flow. ',note);
+   trace.hidden=false;return;
+  }
+ }
  // The equity note uses independently filed capital and premium, not the CFS 31 input.
  if(grid.dataset.book==='evidence'&&currentSheet==='IPO Bridge'&&selectedAddress==='C22'&&formula==='=SUM(C19:C20)'){
   const row=(sheet,n)=>data.sheets.find(s=>s.name===sheet)?.rows.find(r=>r[0]===n)?.[1];

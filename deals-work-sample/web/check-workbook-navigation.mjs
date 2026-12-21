@@ -1043,6 +1043,49 @@ async function verifyAlteredReviewCalculationsStayInert(){
   }
 }
 
+async function verifyOpeningReclassificationProof(html){
+  const opening=openInlineViewer(html,new URL('?sheet=Sources&cell=D20',entry));
+  await opening.loaded('Sources · 6 / 7');
+  expectCell(opening,{file:evidenceFile,sheet:'Sources',cell:'D20',value:'25,246,515,124,040',
+    path:'./dmx-workbook.html?sheet=Sources&cell=D20'});
+  assert.equal(opening.n('saved-display').textContent,'Unit: VND');
+  const trace=opening.n('direct-saved-input');
+  assert.equal(trace.hidden,false,'Reclassified opening investment must expose its separate signed Note 36 proof');
+  assert.equal(trace.children[0],'Reclassified 2026 opening balance; not the June balance or a cash flow. ');
+  const note=trace.children.find(x=>x?.tag==='a');
+  assert.equal(note?.href,'https://staticfile.hsx.vn/Uploads/UploadDocuments/2508847/20261028%20-%20DMX%20-%20BCTC%20hop%20nhat%20Quy%203.2026%20V%20-%20Esign.pdf#page=49');
+  assert.match(note.textContent,/Signed consolidated Note 36.*printed p\. 47/);
+  assert.equal(note.target,'_blank');assert.equal(note.rel,'noopener noreferrer');
+  assert.match(opening.cell('E61').children[0]?.href,/82b2fe1d541c25fd1fa2e939988dc70f\.pdf#page=5$/,
+    'Filed balance-sheet register must not be replaced');
+  for(const address of ['C20','D21','D22','D23']){
+    opening.clickCell(address);
+    assert.equal(trace.hidden,true,'Opening total proof must not leak to '+address);
+    assert.deepEqual(trace.children,[]);
+  }
+  assert.match(opening.n('saved-display').textContent,/213\.479bn to finance companies/,
+    'Preserve the separate opening-lending proof at D23');
+}
+
+async function verifyAlteredOpeningReclassificationProofStaysInert(){
+  const packet=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const stock=viewer.match(packet)?.[1];assert.ok(stock);
+  for(const [address,part,replacement] of [
+    ['B20',1,'Reported cash'], ['D20',1,'25,246,515,124,041'], ['D20',2,'=C20'],
+    ['E20',1,'VND bn'], ['F20',1,'INV'], ['G20',1,'June balance'],
+    ['C61',1,'30 Sep 2025'], ['G61',1,'https://www.dmx.vn/filing.pdf#page=5'],
+  ]){
+    const payload=JSON.parse(gunzipSync(Buffer.from(stock,'base64')));
+    const cells=payload.sheets.find(s=>s.name==='Sources').rows.find(r=>r[0]===Number(address.slice(1)))[1];
+    cells.find(c=>c[0]===address)[part]=replacement;
+    const mutated=viewer.replace(stock,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const view=openInlineViewer(mutated,new URL('?sheet=Sources&cell=D20',entry));
+    await view.loaded('Sources · 6 / 7');
+    assert.equal(view.n('address').textContent,'D20');
+    assert.equal(view.n('direct-saved-input').hidden,true,'Do not infer Note 36 from changed '+address);
+  }
+}
+
 async function verifyEquityNoteProof(html){
   const ui=openInlineViewer(html,new URL('?sheet=IPO%20Bridge&cell=C22',entry));
   await ui.loaded('IPO Bridge · 2 / 7');
@@ -1809,6 +1852,7 @@ async function verify(html){
 await verify(viewer);
 await verifyCashFlowTieOut(viewer);
 await verifyEquityNoteProof(viewer);
+await verifyOpeningReclassificationProof(viewer);
 await verifyIpoCrossBasisCautions(viewer);
 await verifyPrintEvidenceScope(viewer);
 await verifyFocusedCellContext(viewer);
@@ -1952,6 +1996,7 @@ if(options['self-test']){
   await verifyAlteredIpoCrossBasisCautionsStayInert();
   await verifyAlteredCashFlowTieOutStaysInert();
   await verifyAlteredEquityProofStaysInert();
+  await verifyAlteredOpeningReclassificationProofStaysInert();
   await verifyNativeTreasuryUnitVariants();
   for(const [label,before,after,error] of probes){
     const mutant=viewer.replace(before,after);
@@ -1959,5 +2004,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: Separate signed IPO equity components, period-matched CFO filing and reconciliation links, exact IPO cross-basis caller cautions, exact trade stock period/scale, exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 8 rejected trade-stock provenance mutations, 4 rejected IPO unit mutations, 6 rejected IPO-basis mutations, 8 rejected CFO tie-out mutations, 8 rejected equity-note mutations and 9 Treasury unit variants).':'.'));
+console.log('PASS: Exact signed opening reclassification, separate signed IPO equity components, period-matched CFO filing and reconciliation links, exact IPO cross-basis caller cautions, exact trade stock period/scale, exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 8 rejected trade-stock provenance mutations, 4 rejected IPO unit mutations, 6 rejected IPO-basis mutations, 8 rejected CFO tie-out mutations, 8 rejected equity-note mutations, 8 rejected opening-reclassification mutations and 9 Treasury unit variants).':'.'));
