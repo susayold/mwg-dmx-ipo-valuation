@@ -885,6 +885,44 @@ async function verifyShareCountNotePage(html){
   filing.clickCell('C52');
   inspect('C52','1,267,722,000');
 }
+async function verifyLeaseCommitmentNotePage(html){
+  const pdf='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf';
+  for(const [column,value,period] of [['C','10,590,418,502,488','30 Sep 2026'],['D','10,310,012,088,710','Opening balance']]){
+    const address=column+'30',path='./dmx-workbook.html?sheet=Sources&cell='+address;
+    const ui=openInlineViewer(html,new URL(path,entry));
+    await ui.loaded('Sources · 6 / 7');
+    expectCell(ui,{file:evidenceFile,sheet:'Sources',cell:address,value,path});
+    assert.equal(ui.n('saved-display').textContent,'Unit: VND');
+    const evidence=ui.n('direct-saved-input'), note=evidence.children.find(e=>e?.tag==='a');
+    assert.equal(evidence.hidden,false,'Lease commitments must expose the exact signed consolidated Note 35 page');
+    assert.equal(evidence.children[0],period+' · Undiscounted lease commitments, not bank debt: ');
+    assert.equal(note.href,'https://staticfile.hsx.vn/Uploads/UploadDocuments/2508847/20261028%20-%20DMX%20-%20BCTC%20hop%20nhat%20Quy%203.2026%20V%20-%20Esign.pdf#page=49');
+    assert.equal(note.textContent,'Signed consolidated Note 35 on HOSE (PDF p. 49, printed p. 47)');
+    assert.match(note.attrs['aria-label'],/opens in a new tab/);
+    assert.equal(note.target,'_blank');assert.equal(note.rel,'noopener noreferrer');
+    assert.equal(note.events.click,undefined);
+    await ui.copy();assert.deepEqual(ui.copies,[cite(evidenceFile,'Sources',address)]);
+    assert.equal(ui.cell('E67').children[0]?.href,pdf,'Preserve the unmodified native general NOTES register');
+    ui.clickCell('C29');assert.equal(evidence.hidden,true,'Do not borrow the lease citation on neighboring cells');
+    assert.deepEqual(evidence.children,[]);
+  }
+}
+async function verifyAlteredLeaseMetadataStaysInert(){
+  const packet=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const original=viewer.match(packet)?.[1];assert.ok(original,'Filing packet missing');
+  for(const [row,address,value] of [[30,'E30','VND bn'],[30,'G30','Note 35, lease liability'],
+    [30,'C30','10,590,418,502,489'],[30,'D30','10,310,012,088,711'],
+    [67,'C67','30 Jun 2026'],[67,'D67','DMX separate accounts'],[67,'G67','https://cdnv2-tmdt.dmx.vn/other-filing.pdf']]){
+    const payload=JSON.parse(gunzipSync(Buffer.from(original,'base64')));
+    payload.sheets.find(s=>s.name==='Sources').rows.find(r=>r[0]===row)[1]
+      .find(c=>c[0]===address)[1]=value;
+    const mutant=viewer.replace(original,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const ui=openInlineViewer(mutant,new URL('?sheet=Sources&cell=C30',entry));
+    await ui.loaded('Sources · 6 / 7');
+    assert.equal(ui.n('direct-saved-input').hidden,true,'Do not use Note 35 with changed saved lease/filing metadata '+address);
+    assert.deepEqual(ui.n('direct-saved-input').children,[]);
+  }
+}
 async function verifyShareRollForwardProof(html){
   const url=new URL('?sheet=Checks&cell=C20',entry);
   const check=openInlineViewer(html,url);
@@ -1347,6 +1385,7 @@ async function verify(html){
 
 await verify(viewer);
 await verifyShareCountNotePage(viewer);
+await verifyLeaseCommitmentNotePage(viewer);
 await verifyShareRollForwardProof(viewer);
 await verifyTreasuryProofUnits(viewer);
 await verifyTreasuryFilingCrossLinks(viewer);
@@ -1465,6 +1504,7 @@ if(options['self-test']){
   await verifyUnsafeFilingLinksStayInert();
   await verifyOutOfScopeTreasuryLiteralsStayInert();
   await verifyAlteredShareMetadataStaysInert();
+  await verifyAlteredLeaseMetadataStaysInert();
   await verifyAlteredShareRollForwardStaysInert();
   await verifyAlteredIpoUnitsStayInert();
   await verifyNativeTreasuryUnitVariants();
@@ -1474,5 +1514,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (36 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
+console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (36 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));

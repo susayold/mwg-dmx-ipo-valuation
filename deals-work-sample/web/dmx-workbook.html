@@ -141,6 +141,28 @@ function setDirectSavedInput(formula,selectedAddress=''){
    trace.append('Exact filing page: ',a);trace.hidden=false;return;
   }
  }
+ // The native NOTES register is intentionally document-wide. Pin the exact consolidated lease note only here.
+ if(grid.dataset.book==='evidence'&&currentSheet==='Sources'&&!formula&&['C30','D30'].includes(selectedAddress)){
+  const sourceRows=data.sheets.find(s=>s.name==='Sources')?.rows;
+  const lease=sourceRows?.find(r=>r[0]===30)?.[1], register=sourceRows?.find(r=>r[0]===67)?.[1];
+  const field=(row,address)=>row?.find(c=>c[0]===address)?.[1];
+  const pdf='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf';
+  if(field(lease,'B30')==='Operating lease commitments'&&field(lease,'E30')==='VND'&&
+     field(lease,'F30')==='NOTES'&&field(lease,'G30')==='Note 35, undiscounted'&&
+     field(lease,'C30')==='10,590,418,502,488'&&field(lease,'D30')==='10,310,012,088,710'&&
+     field(register,'B67')==='NOTES'&&field(register,'C67')==='30 Sep 2026'&&
+     field(register,'D67')==='DMX consolidated notes 3.6, 5, 22, 23.1 and 35'&&
+     sourceRegisterLink('Sources','E67',field(register,'E67'),register)?.href===pdf){
+   const a=document.createElement('a');
+   a.href='https://staticfile.hsx.vn/Uploads/UploadDocuments/2508847/20261028%20-%20DMX%20-%20BCTC%20hop%20nhat%20Quy%203.2026%20V%20-%20Esign.pdf#page=49';
+   a.textContent='Signed consolidated Note 35 on HOSE (PDF p. 49, printed p. 47)';
+   a.target='_blank';a.rel='noopener noreferrer';
+   a.setAttribute('aria-label',a.textContent+' (opens in a new tab)');
+   const asOf=selectedAddress==='C30'?'30 Sep 2026':'Opening balance';
+   trace.append(asOf+' · Undiscounted lease commitments, not bank debt: ',a);
+   trace.hidden=false;return;
+  }
+ }
  if(grid.dataset.book==='evidence'&&currentSheet==='Checks'&&selectedAddress==='C20'&&
     formula==="='Sources'!C53+'Sources'!C9-'Sources'!C52"){
   const lookup=(sheet,number)=>data.sheets.find(s=>s.name===sheet)?.rows.find(r=>r[0]===number)?.[1];
