@@ -56,6 +56,7 @@ function openInlineViewer(html,url,clipboard='available',allowObjectURL=true,nav
       this.classList={add(){},remove(){}};
     }
     setAttribute(k,v){this.attrs[k]=v;}
+    getAttribute(k){return this.attrs[k]??null;}
     querySelector(selector){
       assert.equal(selector,'a[href]','Expected search for the selected cell’s actionable link');
       return this.children.find(el=>el.tag==='a'&&el.href)??null;
@@ -446,6 +447,49 @@ async function verifyDepartingSelection(html){
   const fresh=openInlineViewer(html,initial);
   await fresh.loaded('IPO Bridge · 2 / 7');
   expectCell(fresh,{...signedHandoffs[1],file:evidenceFile,path:'./dmx-workbook.html?sheet=IPO%20Bridge&cell=C21'});
+}
+
+async function verifyDepartureToLocalCompanion(html){
+  const probes=[
+    {id:'open-local-briefing',link:'./dmx-ipo-liquidity.html#evidence',book:null,
+     sheet:'IPO Bridge',cell:'C21',reviewIndex:2,reviewSheet:'Cash and Debt',reviewCell:'C12',page:'Cash and Debt · 3 / 7'},
+    {id:'open-browser-scenario',link:'./dmx-treasury-stress.html',book:'treasury',
+     sheet:'Treasury Stress',cell:'C34',reviewIndex:1,reviewSheet:'Filed Inputs',reviewCell:'C9',page:'Filed Inputs · 2 / 2'},
+  ];
+  for(const p of probes){
+    assert.ok(html.includes('id="'+p.id+'" href="'+p.link+'"'),'The supported local exit stays a native anchor');
+    const route=new URL('?sheet='+encodeURIComponent(p.sheet)+'&cell='+p.cell+'&tag=review+path#grid',entry);
+    if(p.book)route.searchParams.set('book',p.book);
+    const ui=openInlineViewer(html,route,'available',true,{state:{preserve:'state'}});
+    await ui.loaded(p.book?'Treasury Stress · 1 / 2':'IPO Bridge · 2 / 7');
+    const link=ui.n(p.id);
+    link.setAttribute('href',p.link);
+    function click(flags={}){
+      let revoked=false;
+      link.events.click({currentTarget:link,button:0,defaultPrevented:false,preventDefault(){revoked=true;},...flags});
+      assert.equal(revoked,false,'Keep navigation native even if departure is not recorded');
+      return new URL(ui.location.href);
+    }
+    assert.equal(click().href,route.href,'An unchanged citation needs no new history state');
+    ui.tab(p.reviewIndex);
+    await ui.loaded(p.page);
+    ui.clickCell(p.reviewCell);
+    for(const modifiers of [{ctrlKey:true},{altKey:true},{metaKey:true},{shiftKey:true},{button:1},{defaultPrevented:true}]){
+      assert.equal(click(modifiers).href,route.href,'Modified/cancelled exits must not rewrite the current entry');
+    }
+    for(const [key,value] of [['target','_blank'],['download',''],['href','https://case.invalid/elsewhere']]){
+      link.setAttribute(key,value);
+      assert.equal(click().href,route.href,'New-tab, download and external targets do not commit selection');
+      link.removeAttribute(key);
+      link.setAttribute('href',p.link);
+    }
+    const after=click();
+    assert.deepEqual([after.searchParams.get('book'),after.searchParams.get('sheet'),after.searchParams.get('cell')],
+      [p.book,p.reviewSheet,p.reviewCell],'Leaving for a local companion preserves the last inspected proof for Back');
+    assert.equal(after.searchParams.get('tag'),'review path');
+    assert.equal(after.hash,route.hash);
+    assert.deepEqual(ui.history.state,{preserve:'state'},'Do not add proof focus storage for the local exits');
+  }
 }
 
 async function verifyWorksheetNames(html){
@@ -1212,6 +1256,7 @@ async function verify(html){
   await verifySelectedCellFocus(html);
   await verifyFormulaCopy(html);
   await verifyDepartingSelection(html);
+  await verifyDepartureToLocalCompanion(html);
   await verifyAmbiguousCitations(html);
   await verifySourceMeasureUnits(html);
   await verifyReturnFromWorksheet(html);
@@ -1321,6 +1366,9 @@ const probes=[
   ['cell without a worksheet takes the same address on the first tab',
     "if(view.has('cell')&&!sheet?.trim()){",
     "if(false&&view.has('cell')&&!sheet?.trim()){",/Ambiguous citation must show the specific warning/],
+  ['local companion exit forgets selected proof',
+    "try{rememberDepartingSelection(location.href);}catch{/* Keep native navigation. */}",
+    "/* no local departure state */",/Leaving for a local companion preserves the last inspected proof/],
   ['grid activation consumes modifier keys',
     "!e.defaultPrevented&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&\n    !e.target.closest('a')",
     "!e.target.closest('a')",/Modified grid activation must not consume/],
@@ -1346,4 +1394,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (33 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations and 9 Treasury unit variants).':'.'));
+  +(options['self-test']?' (34 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations and 9 Treasury unit variants).':'.'));
