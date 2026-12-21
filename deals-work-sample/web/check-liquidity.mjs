@@ -257,6 +257,33 @@ assert.equal(issueCashFormula,"='Sources'!C13/1000000000");
 assert.equal(publishedCash,fmt(issueCash));
 assert.equal(sourceCells.get('G13'),'Reported financing cash at 30 Sep');
 assert.equal(sourceCells.get('B66'),'CF-FIN');
+// July Board allocation is a plan, not a dated repayment. A matching gross total
+// does not make the later October composition a valid July comparator.
+const plannedCost=filedWholeVnd(11,'Issue costs, July plan','USE');
+const plannedDebt=filedWholeVnd(12,'Debt repayment, July plan','USE');
+assert.equal(plannedCost+plannedDebt,filedWholeVnd(10,'Gross proceeds disclosed','IPO'));
+assert.equal(sourceCells.get('G11'),'7 Jul NQ15 estimate');
+assert.equal(sourceCells.get('G12'),'7 Jul NQ15 allocation');
+const expectedPlan=[fmt(Number(plannedDebt)),fmt(Number(plannedCost))];
+assert.deepEqual(ipo.find(([address])=>address==='C16').slice(1,3),[expectedPlan[0],'=C14-C15']);
+assert.deepEqual(ipo.find(([address])=>address==='C15').slice(1,3),[expectedPlan[1],"='Sources'!C11/1000000000"]);
+const planPdf=sourceCells.get('G59');
+assert.equal(sourceCells.get('B59'),'IPO');
+assert.match(planPdf,/\.pdf#page=2$/,'July plan ties to the signed report physical p. 2');
+const checkJulyPlan=html=>{
+ const row=html.match(/<li>\s*<time datetime="2026-07-07">[^<]+<\/time>([\s\S]*?)<\/li>/)?.[1]??'';
+ const statement=row.match(/\bplanned <strong>([0-9,.]+)bn<\/strong> for bank debt after estimated costs of ([0-9,.]+)bn\./i);
+ assert.ok(statement,'July timeline must describe the planned debt allocation and estimated costs, not a completed repayment');
+ assert.deepEqual(statement.slice(1),expectedPlan,'July timeline must preserve the July plan, not the October use mix');
+ assert.ok(row.includes(`href="${planPdf}"`),'July plan must link physical p. 2 of the signed disposition report');
+ return statement[0];
+};
+const planClaim=checkJulyPlan(source);
+assert.throws(()=>checkJulyPlan(source.replace(planClaim,planClaim.replace('planned','settled'))),
+ /not a completed repayment/);
+const revisedCosts=fmt(Number(filedWholeVnd(16,'Issue costs, October revised use','USE')));
+assert.throws(()=>checkJulyPlan(source.replace(planClaim,planClaim.replace(expectedPlan[0],octoberUse).replace(expectedPlan[1],revisedCosts))),
+ /preserve the July plan, not the October use mix/);
 const signedCashPdf=sourceCells.get('G66');
 assert.match(signedCashPdf,/\.pdf#page=11$/,'Code 31 ties to the signed financing statement page');
 const checkSeptemberFinancing=html=>{
@@ -294,5 +321,5 @@ const verified=deepLinks.map(link=>{
  assert.ok(cell[1]!==''&&cell[1]!==null,'Workbook '+name+'!'+addr+' contains a saved value');
  return name+'!'+addr+': '+cell[1];
 });
-console.log('Checks passed: static evidence rows, filed Treasury coverage, same-period CFO/PAT, September financing lineage, both comparison bases, history and source links. No browser layout test in this script.');
+console.log('Checks passed: static evidence rows, filed Treasury coverage, same-period CFO/PAT, July plan and September financing lineage, both comparison bases, history and source links. No browser layout test in this script.');
 console.log('Workpaper deep links:',verified.join(' · '));
