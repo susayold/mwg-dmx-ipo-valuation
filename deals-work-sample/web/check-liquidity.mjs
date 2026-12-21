@@ -12,7 +12,43 @@ assert.equal(scripts.length,1);
 const ids=[...source.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(new Set(ids).size,ids.length,'No duplicate HTML ids');
 for(const [,link] of source.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(link),`In-page link #${link} exists`);
-for(const s of ['31,354.877','38,128.920','44,669.957','6,541.037','6,774.043','13,315.080']) assert.ok(source.includes(s),`No-JS document exposes ${s}`);
+// Match each visible evidence row to the same filed inputs the interactive chart uses.
+const amountBlock=scripts[0][1].match(/\bconst amounts\s*=\s*\{([^}]+)\};/)?.[1];
+assert.ok(amountBlock,'Filed liquidity amounts are present');
+const filed=Object.fromEntries(amountBlock.split(',').map(token=>{
+ const pair=/^\s*([a-zA-Z]+)\s*:\s*(\d+)\s*$/.exec(token);
+ assert.ok(pair,'Each filed liquidity input is a whole-VND amount');
+ assert.ok(Number.isSafeInteger(Number(pair[2])),'Filed VND amount must retain integer precision');
+ return [pair[1],Number(pair[2])];
+}));
+assert.deepEqual(Object.keys(filed).sort(),['juneCash','juneEscrow','juneInvest','sepCash','sepInvest']);
+const filedNumber=new Intl.NumberFormat('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
+const fmt=value=>filedNumber.format(value/1e9);
+const juneSame=filed.juneCash+filed.juneInvest,sepSame=filed.sepCash+filed.sepInvest;
+const juneHeadline=juneSame+filed.juneEscrow;
+const expectedRows=[
+ ['Cash and equivalents · code 110',fmt(filed.juneCash),fmt(filed.sepCash)],
+ ['Short-term financial investments · code 120',fmt(filed.juneInvest),fmt(filed.sepInvest)],
+ ['Frozen IPO cash in the June headline · code 165',fmt(filed.juneEscrow),'Not added'],
+ ['Same accounting lines · 110 + 120',fmt(juneSame),fmt(sepSame)],
+ ['Issuer headlines · reconciled to filed components',fmt(juneHeadline),fmt(sepSame)],
+];
+const checkStaticLiquidityRows=html=>{
+ const table=html.match(/<table aria-label="DMX liquidity inputs and scope comparison, VND billions">([\s\S]*?)<\/table>/)?.[1];
+ assert.ok(table,'Static liquidity evidence table is present');
+ const rows=[...table.matchAll(/<tr>\s*<th scope="row">([^<]+)<\/th>\s*<td class="num">([^<]+)<\/td>\s*<td class="num">([^<]+)<\/td>\s*<\/tr>/g)];
+ assert.equal(rows.length,expectedRows.length,'Static liquidity table has one row for each filed line or calculation');
+ for(const [index,expected] of expectedRows.entries()){
+  assert.deepEqual(rows[index].slice(1),expected,`Static liquidity table: ${expected[0]} (June / September)`);
+ }
+ return rows;
+};
+const [, , , sameRow, headlineRow]=checkStaticLiquidityRows(source);
+// Negative control: both correct amounts still appear, but under the wrong June basis.
+const swapped=source.replace(sameRow[0],sameRow[0].replace(`>${sameRow[2]}</td>`,`>${headlineRow[2]}</td>`))
+ .replace(headlineRow[0],headlineRow[0].replace(`>${headlineRow[2]}</td>`,`>${sameRow[2]}</td>`));
+assert.throws(()=>checkStaticLiquidityRows(swapped),/Static liquidity table: Same accounting lines/);
+for(const change of [sepSame-juneSame,juneHeadline-sepSame]) assert.ok(source.includes(fmt(change)),`No-JS document exposes ${fmt(change)}`);
 assert.ok(source.includes('href="./dmx-workbook.html"'),'Sibling workbook CTA');
 assert.match(source,/<a id="scope-link" target="_blank" rel="noopener">/,'Native comparison permalink must work without clipboard permissions');
 const reportUse=source.match(/<li><time datetime="2026-10-23">[^<]+<\/time><h3>Use of funds reported through 23 Oct<\/h3>[\s\S]*?<\/li>/)?.[0]??'';
