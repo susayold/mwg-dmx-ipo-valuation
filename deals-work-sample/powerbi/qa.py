@@ -22,16 +22,19 @@ def change_cell(j,sheet,cell,value):
         for c in cs:
             if c[0]==cell:c[1]=value;return
     raise AssertionError(cell)
-def reject(file,mutation,error):
-    target=repo/"deals-work-sample/web"/file
+def reject_sources(mutations,error):
+    targets={repo/"deals-work-sample/web"/file: mutation for file,mutation in mutations.items()}
     def inject(self,*a,**kw):
         s=orig(self,*a,**kw)
-        return mutation(s) if self.resolve()==target else s
+        mutation=targets.get(self.resolve())
+        return mutation(s) if mutation is not None else s
     with patch.object(Path,"read_text",inject):
         try:build(repo)
         except ValueError as e:
             if error not in str(e):raise
         else: raise AssertionError(error)
+def reject(file,mutation,error):
+    reject_sources({file:mutation},error)
 w="dmx-workbook.html";l="dmx-ipo-liquidity.html"
 reject(w,lambda s:with_packet(s,lambda j:j.__setitem__("file","DMX_Treasury_Stress.xlsx")),"Wrong source workbook")
 reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Cash Conversion","C8","Q3 2026")),"Invalid reporting basis")
@@ -60,5 +63,11 @@ def offset_note5(j):
     change_cell(j,"Sources","C23","1,245,805,098,161")
 reject(w,lambda s:with_packet(s,offset_note5),"Note 5 feed Sources!C22 does not match original XLSX signed VND")
 reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","F22","BS-A")),"Note 5 feed Sources!F22 does not match original XLSX source metadata")
-print("PASS: 1 exact positive + 16 source mutations; no model, workpaper or website changes")
+# The two published structures can repeat the same wrong September cash value.
+reject_sources({w:lambda s:with_packet(s,lambda j:change_cell(j,"Sources","C19","5,859,013,211,593")),
+                l:lambda s:s.replace("sepCash:5359013211593","sepCash:5859013211593")},
+               "September liquidity feed Sources!C19 does not match original XLSX signed VND")
+reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","B20","Net cash placed in loans and deposits (CFS 23)")),
+       "September liquidity feed Sources!B20 does not match original XLSX source metadata")
+print("PASS: 1 exact positive + 18 source mutations; no model, workpaper or website changes")
 

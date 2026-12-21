@@ -165,6 +165,10 @@ def build(repo):
     fields = {col + str(row): "Cash feed" for row, *_ in categories for col in "BCDEFG"}
     # The Note 5 report consumes the September amounts, not the opening column.
     fields.update({col + str(row): "Note 5 feed" for row in range(21,25) for col in "BCEFG"})
+    # September liquidity uses reported BS 110/120, not financing or investing cash flows.
+    fields.update({col + "19": "September liquidity feed" for col in "BCEFG"})
+    # The BS 120 amount already follows from the four individually validated Note 5 values.
+    fields.update({col + "20": "September liquidity feed" for col in "BEFG"})
     check_native_sources(case/"DMX_Post_IPO_Workpaper.xlsx", origin, fields, amount, gate)
     m="#,0.000;(#,0.000);0.000"
     p="0.0%;(0.0%);0.0%"
