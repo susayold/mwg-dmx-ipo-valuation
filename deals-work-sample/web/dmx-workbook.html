@@ -443,6 +443,23 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
    td.dataset.basis=ipoComparison[2]+' · '+ipoComparison[3];
    td.dataset.printBasis='true';
   }
+  // Preserve the native FCFF boundary when the selected CFO less capex cell is detached from its grid.
+  if(grid.dataset.book==='evidence'&&sheet.name==='Cash Conversion'&&row[0]===13&&amountColumn&&val&&
+     rowLabel==='CFO less cash capex'&&native(13,'E13')==='Unlevered FCFF is not inferred.'){
+   const col=addr[0], period=col==='C'?'9M 2026':'9M 2025';
+   const formulaAt=(number)=>sheet.rows.find(r=>r[0]===number)?.[1].find(c=>c[0]===col+number)?.[2];
+   const source=data.sheets.find(s=>s.name==='Sources')?.rows.find(r=>r[0]===46)?.[1];
+   const at=address=>source?.find(c=>c[0]===address)?.[1];
+   if(native(8,col+'8')===period&&f==='=SUM('+col+'11:'+col+'12)'&&
+      formulaAt(11)==="='Sources'!"+col+'31/1000000000'&&formulaAt(12)==="='Sources'!"+col+'46/1000000000'&&
+      at('B46')==='Cash capex (CFS 21)'&&at('E46')==='VND'&&at('F46')==='CF-OP'&&
+      at('G46')==='Signed, excludes deposits/investments'){
+    td.dataset.unit=td.dataset.printUnit='VND bn';
+    td.dataset.period=td.dataset.printPeriod=period;
+    td.dataset.basis='CFS 21 covers cash paid for fixed and other long-term assets, not total investing cash flow or maintenance capex alone. Unlevered FCFF is not inferred.';
+    td.dataset.printBasis='true';
+   }
+  }
   // The lower Cash Conversion section uses stocks by balance date, not the 9M flow headers above it.
   const tradeStock=tradeStockTable&&tradeStockRows.get(row[0]);
   if(tradeStock&&amountColumn&&val&&rowLabel===tradeStock[0]){
