@@ -37,8 +37,8 @@ def model_table(name,cols,rows,measures):
     s+=f"\n\tpartition {name} = m\n\t\tmode: import\n\t\tsource =\n\t\t\tlet\n\t\t\t    Raw = #table({{{keys}}}, {{{rowm}}}),\n\t\t\t    Typed = Table.TransformColumnTypes(Raw, {{{casts}}}, \"en-US\")\n\t\t\tin\n\t\t\t    Typed\n"
     return s
 
-def check_native_cash_source(path, origin, categories, amount, gate):
-    # Check only the cash-conversion feed against the local filed workpaper.
+def check_native_sources(path, origin, field_scope, amount, gate):
+    # Check only selected Power BI inputs against the local filed workpaper.
     ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
     rid = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
     with ZipFile(path) as archive:
@@ -52,16 +52,17 @@ def check_native_cash_source(path, origin, categories, amount, gate):
         target = rels[0].get("Target", "")
         part = target.lstrip("/") if target.startswith("/") else str(PurePosixPath("xl") / target)
         native = {}
-        fields = {col + str(row) for row, *_ in categories for col in "BCDEFG"}
+        fields = set(field_scope)
         for cell in xml(part).findall(ns + "sheetData/" + ns + "row/" + ns + "c"):
             addr = cell.get("r")
             if addr in fields:
                 gate(addr not in native, f"Original XLSX Sources!{addr}: duplicate input")
                 native[addr] = cell
-        gate(set(native) == fields, "Original XLSX cash-conversion sources are incomplete")
+        gate(set(native) == fields, "Original XLSX selected Power BI sources are incomplete")
         strings = ["".join(t.text or "" for t in si.iter(ns + "t"))
                    for si in xml("xl/sharedStrings.xml")] if "xl/sharedStrings.xml" in archive.namelist() else []
         for addr, cell in native.items():
+            feed = field_scope[addr]
             gate(cell.find(ns + "f") is None, f"Original XLSX Sources!{addr}: expected a filed value, not a formula")
             kind, raw = cell.get("t", "n"), cell.findtext(ns + "v")
             if addr[0] in "CD":
@@ -70,7 +71,7 @@ def check_native_cash_source(path, origin, categories, amount, gate):
                 except InvalidOperation:
                     value = None
                 gate(value is not None and value.is_finite() and value == amount(addr[0], int(addr[1:])),
-                     f"Cash feed Sources!{addr} does not match original XLSX signed VND")
+                     f"{feed} Sources!{addr} does not match original XLSX signed VND")
             else:
                 if kind == "s" and raw is not None and raw.isdigit() and int(raw) < len(strings):
                     raw = strings[int(raw)]
@@ -79,7 +80,7 @@ def check_native_cash_source(path, origin, categories, amount, gate):
                 elif kind != "str":
                     raw = None
                 gate(raw is not None and raw == origin.get(addr),
-                     f"Cash feed Sources!{addr} does not match original XLSX source metadata")
+                     f"{feed} Sources!{addr} does not match original XLSX source metadata")
 
 def build(repo):
     case=repo/"deals-work-sample"
@@ -134,7 +135,6 @@ def build(repo):
     wc=sum(inc(i) for i in (40,41,42,43))
     cfo=inc(31)
     gate(all(sum(amount(col,i) for i in range(39,46))==amount(col,31) for col in ("C","D")) and inc(39)+wc+inc(44)+inc(45)==cfo,"CFS cash flow failed exact VND reconciliation")
-    check_native_cash_source(case/"DMX_Post_IPO_Workpaper.xlsx", origin, categories, amount, gate)
     cfg=find(r"\bconst amounts\s*=\s*\{([^}]+)\};",liquidity.read_text(encoding="utf-8"),"Missing or duplicated owned liquidity data contract")
     token=r"\s*(juneCash|juneInvest|juneEscrow|sepCash|sepInvest)\s*:\s*([0-9]+)\s*"
     pairs=[re.fullmatch(token,s) for s in cfg.strip().split(",")]
@@ -162,6 +162,10 @@ def build(repo):
     for row,label,note in [(21,"Time deposits","Check availability, pledge and withdrawal conditions"),(22,"Bonds","Check issuer, marketability and maturities"),(23,"Loans / deposits","Check collection calendar and counterparties"),(24,"INFY contracts","Separate from cash and ordinary time deposits")]:
         invrows.append((label,bn(amount("C",row)),f"Sources!C{row}",note))
     gate(sum(amount("C",i) for i in range(21,25))==amount("C",20),"Note 5 fails to match the same-cutoff short-term investment total")
+    fields = {col + str(row): "Cash feed" for row, *_ in categories for col in "BCDEFG"}
+    # The Note 5 report consumes the September amounts, not the opening column.
+    fields.update({col + str(row): "Note 5 feed" for row in range(21,25) for col in "BCEFG"})
+    check_native_sources(case/"DMX_Post_IPO_Workpaper.xlsx", origin, fields, amount, gate)
     m="#,0.000;(#,0.000);0.000"
     p="0.0%;(0.0%);0.0%"
     cash_measures={

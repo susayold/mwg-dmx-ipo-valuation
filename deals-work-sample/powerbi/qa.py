@@ -54,5 +54,11 @@ reject(w,lambda s:with_packet(s,offset_cash_drivers),"Sources!C41 does not match
 reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","B42","Payables cash effect (CFS 110)")),"Statutory code mismatch: 11")
 reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","F42","BS-L")),"Statutory source role mismatch: 11")
 reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","G42","Standalone Q3 trade payable balance")),"Sources!G42 does not match original XLSX source metadata")
-print("PASS: 1 exact positive + 14 source mutations; no model, workpaper or website changes")
+# Offsetting Note 5 category changes preserve the subtotal and liquidity comparisons.
+def offset_note5(j):
+    change_cell(j,"Sources","C22","8,663,706,446,700")
+    change_cell(j,"Sources","C23","1,245,805,098,161")
+reject(w,lambda s:with_packet(s,offset_note5),"Note 5 feed Sources!C22 does not match original XLSX signed VND")
+reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","F22","BS-A")),"Note 5 feed Sources!F22 does not match original XLSX source metadata")
+print("PASS: 1 exact positive + 16 source mutations; no model, workpaper or website changes")
 
