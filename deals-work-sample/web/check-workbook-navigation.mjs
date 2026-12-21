@@ -1091,6 +1091,38 @@ async function verifyWorksheetArrows(html){
   select('C18','C41','(6,757.022)');
   assert.equal(move(c18,c18,'ArrowDown',{defaultPrevented:true}),false);
 }
+async function verifySourcePointerSelection(html){
+  for(const [book,sheet,initial,adjacent] of [
+    ['evidence','Sources','E65','E66'],['treasury','Filed Inputs','F8','F9'],
+  ]){
+    const url=new URL('?book='+book+'&sheet='+encodeURIComponent(sheet)+'&cell='+initial,entry);
+    const view=openInlineViewer(html,url);
+    await view.loaded(book==='evidence'?'Sources · 6 / 7':'Filed Inputs · 2 / 2');
+    const selected=view.cell(initial), cell=view.cell(adjacent), link=cell.children[0];
+    assert.ok(link?.href,'Adjacent cell contains an actual source anchor');
+    const originalValue=selected.dataset.val;
+    const originalReference=view.n('cell-reference-text').value;
+    const reopen=view.n('reopen-cell').attrs.href;
+    function click(flags={}){
+      let canceled=false;
+      link.closest=selector=>selector==='a[href]'?link:selector==='td'?cell:null;
+      view.n('grid').events.click({target:link,defaultPrevented:false,button:0,preventDefault(){canceled=true;},...flags});
+      assert.equal(canceled,false,'Source anchor default behavior is never canceled');
+    }
+    for(const flags of [{ctrlKey:true},{metaKey:true},{shiftKey:true},{altKey:true},{button:1},{defaultPrevented:true}]){
+      click(flags);
+      assert.equal(view.n('address').textContent,initial,'A modified source gesture must preserve the inspected evidence');
+      assert.equal(view.n('formula').textContent,originalValue);
+      assert.equal(view.n('cell-reference-text').value,originalReference);
+      assert.equal(view.n('reopen-cell').attrs.href,reopen);
+      assert.equal(view.location.href,url.href);
+    }
+    click();
+    assert.equal(view.n('address').textContent,adjacent,'Plain source clicks still inspect the clicked cell');
+    assert.equal(view.n('formula').textContent,cell.dataset.val);
+  }
+}
+
 async function verifyPlainGridActivation(html){
   const url=new URL('?sheet=Sources&cell=C52',entry);
   const view=openInlineViewer(html,url);
@@ -1307,6 +1339,7 @@ async function verify(html){
   await verifyColdProofFocus(html);
   await verifyWorksheetArrows(html);
   await verifyPlainGridActivation(html);
+  await verifySourcePointerSelection(html);
   await verifyCashTieZero(html);
   await verifyAlternateSourcePeriods(html);
   await verifyWholeVndFind(html);
@@ -1412,6 +1445,9 @@ const probes=[
   ['local companion exit forgets selected proof',
     "try{rememberDepartingSelection(location.href);}catch{/* Keep native navigation. */}",
     "/* no local departure state */",/Leaving for a local companion preserves the last inspected proof/],
+  ['modified source pointer click replaces selected proof',
+    "if(e.target.closest('a[href]')&&(e.defaultPrevented||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey))return;",
+    "/* do not preserve the active source */",/A modified source gesture must preserve/],
   ['grid activation consumes modifier keys',
     "!e.defaultPrevented&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&\n    !e.target.closest('a')",
     "!e.target.closest('a')",/Modified grid activation must not consume/],
@@ -1439,4 +1475,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (35 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
+  +(options['self-test']?' (36 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
