@@ -378,6 +378,41 @@ for(const [href,wrong] of [[sepRepayments,sepRepayments.replace('cell=C23','cell
 }
 assert.throws(()=>checksDebtRepayment(source.replace(repayments,repayments.replace('consolidated principal cash outflow through 30 September','IPO-only repayments in September'))),/Keep the 9M group/);
 assert.throws(()=>checksDebtRepayment(source.replace(repayments,repayments.replace('Do not subtract one from the other: neither identifies','Subtract one from the other to identify'))),/Do not infer lender dates/);
+// Compare the two signed flow adjustments, not BS 311 stocks or supplier disbursements.
+const checkPayablesCashProof=html=>{
+ const panel=html.match(/<div\b[^>]*\bid="cash-conversion-review"[^>]*>([\s\S]*?)<details\b/)?.[1]??'';
+ const proof=panel.match(/<p class="small" id="payables-cash-proof">([\s\S]*?)<\/p>/)?.[1]??'';
+ const links=[...proof.matchAll(/href="([^"]+)">([^<]+)<\/a>/g)];
+ assert.equal(links.length,2,'Controllership must expose both exact period-matched payables proofs');
+ for(const [[,href,label],[year,cell]] of links.map((link,i)=>[link,[[2026,'C19'],[2025,'D19']][i]])){
+  assert.equal(label,'9M '+year+' payables adjustment','Label each dated payables adjustment, not a balance');
+  const route=new URL(href.replaceAll('&amp;','&'),'https://draft.invalid/case/');
+  assert.equal(route.origin+route.pathname,'https://draft.invalid/case/dmx-workbook.html');
+  assert.equal(route.hash,'');
+  assert.deepEqual([...route.searchParams],[['sheet','Cash Conversion'],['cell',cell]],
+   'Payables proof cannot substitute a stock, another period or a different workbook');
+ }
+ assert.match(proof,/payables cash-flow adjustment \(code 11\).*aggregate cash-flow adjustment, not the trade payables balance \(BS 311\) or cash paid to suppliers/s,
+  'The signed adjustment is not a trade payables stock or supplier cash payment');
+ return {proof,current:links[0][1],prior:links[1][1]};
+};
+const payablesModel=embedded.sheets.find(s=>s.name==='Cash Conversion').rows;
+assert.equal(entryCell(payablesModel,'B19')[1],'Payables cash effect');
+assert.equal(sourceCells.get('B42'),'Payables cash effect (CFS 11)');
+assert.equal(sourceCells.get('E42'),'VND');
+assert.equal(sourceCells.get('F42'),'CF-OP');
+assert.match(sourceCells.get('G65'),/\.pdf#page=10$/);
+for(const [col,period,raw] of [['C','9M 2026','3,062,601,350,266'],['D','9M 2025','5,598,412,163,235']]){
+ assert.equal(sourceCells.get(col+'42'),raw,'Both signed code 11 amounts are positive');
+ assert.equal(entryCell(payablesModel,col+'8')[1],period);
+ assert.deepEqual(entryCell(payablesModel,col+'19').slice(1,3),[fmt(Number(raw.replaceAll(',',''))), "='Sources'!"+col+'42/1000000000']);
+}
+const {proof:payablesProof,current:currentPayables,prior:priorPayables}=checkPayablesCashProof(source);
+for(const [href,wrong] of [[currentPayables,currentPayables.replace('C19','C30')],[priorPayables,priorPayables.replace('D19','C19')],
+ [currentPayables,currentPayables.replace('C19','C24')],[priorPayables,priorPayables.replace('?sheet=','?book=treasury&amp;sheet=')]]){
+ assert.throws(()=>checkPayablesCashProof(source.replace(payablesProof,payablesProof.replace(href,wrong))),/cannot substitute/);
+}
+assert.throws(()=>checkPayablesCashProof(source.replace(payablesProof,payablesProof.replace('not the trade payables balance (BS 311) or cash paid to suppliers','the cash paid to suppliers'))),/not a trade payables stock/);
 const deepLinks=[...source.matchAll(/href="(\.\/dmx-workbook\.html\?[^"]+)"/g)].map(x=>new URL(x[1].replaceAll('&amp;','&'),'https://draft.invalid/case/'));
 const workbookSection=source.split('<section id="workbook">')[1]?.split('</section>')[0]??'';
 const workbookLinks=[...workbookSection.matchAll(/href="\.\/dmx-workbook\.html\?[^"]+"/g)];
@@ -392,5 +427,5 @@ const verified=deepLinks.map(link=>{
  assert.ok(cell[1]!==''&&cell[1]!==null,'Workbook '+name+'!'+addr+' contains a saved value');
  return name+'!'+addr+': '+cell[1];
 });
-console.log('Checks passed: static evidence rows, filed Treasury coverage, same-period CFO/PAT, July plan, separate lender-date repayment proofs, September financing and closing cash lineage, both comparison bases, history and source links. No browser layout test in this script.');
+console.log('Checks passed: static evidence rows, filed Treasury coverage, same-period CFO/PAT, July plan, separate lender-date repayment and payables adjustment proofs, September financing and closing cash lineage, both comparison bases, history and source links. No browser layout test in this script.');
 console.log('Workpaper deep links:',verified.join(' · '));
