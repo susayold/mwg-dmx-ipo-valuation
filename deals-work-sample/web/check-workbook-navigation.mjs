@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {setImmediate} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
@@ -867,6 +867,50 @@ async function verifyTreasuryFilingCrossLinks(html){
   }
   assert.equal(ui.location.href,treasury.href,'Selecting cross-reference cells does not rewrite the source tab');
 }
+async function verifyFrozenJulyLocalFallback(html){
+  const proof='https://github.com/susayold/mwg-dmx-ipo-valuation/blob/43975feee47b9a68fabe67e63b847df0722c9ce2/model/MWG_DMX_IPO_SOTP_Model.xlsx';
+  const path='./dmx-workbook.html?sheet=Sources&cell=E71';
+  const evidence=openInlineViewer(html,new URL(path,entry));
+  await evidence.loaded('Sources · 6 / 7');
+  expectCell(evidence,{file:evidenceFile,sheet:'Sources',cell:'E71',value:'Open source',path});
+  const trace=evidence.n('direct-saved-input');
+  assert.equal(trace.hidden,false,'Frozen July evidence must offer its offline full-checkout model');
+  const links=trace.children.filter(x=>x?.tag==='a');
+  assert.deepEqual(links.map(x=>x.href),['../../model/MWG_DMX_IPO_SOTP_Model.xlsx',proof]);
+  assert.equal(links[0].attrs.download,'MWG_DMX_IPO_SOTP_Model.xlsx');
+  assert.match(links[0].textContent,/full checkout/);
+  assert.match(trace.children.filter(x=>typeof x==='string').join(' '),/not included in a case-only copy/);
+  const prose=trace.children.filter(x=>typeof x==='string').join(' ');
+  const advertised=/Verify SHA-256: ([a-f0-9]{64})\./.exec(prose)?.[1];
+  assert.equal(advertised,'5bd8cd822fdb2a1192fb21e5cece94da797cc4b979d05feed7131d6536d6d11d');
+  const local=resolve(base,'web',links[0].href);
+  const packageFile=resolve(base,'..','package.json');
+  const fullCheckout=existsSync(packageFile)&&JSON.parse(read(packageFile)).name==='mwg-dmx-ipo-valuation';
+  if(fullCheckout||existsSync(local)){
+    assert.ok(existsSync(local),'Full repository is missing the frozen July model');
+    assert.equal(hash(readFileSync(local)),advertised,'Frozen July model bytes must match the advertised immutable digest');
+  }else{
+    console.log('SKIP: frozen July binary hash needs the full repository; this case-only copy has no model file.');
+  }
+  assert.equal(links[1].target,'_blank');assert.equal(links[1].rel,'noopener noreferrer');
+  assert.equal(evidence.cell('E71').children[0]?.href,proof,'Preserve the native frozen source-register link');
+  evidence.clickCell('E70');
+  assert.equal(trace.hidden,true,'Do not attach a valuation download to neighboring filings');
+  assert.deepEqual(trace.children,[]);
+}
+async function verifyAlteredFrozenJulyEvidenceStaysInert(){
+  const re=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const original=viewer.match(re)?.[1];assert.ok(original);
+  for(const [cell,value] of [['B71','IPO'],['C71','30 Sep 2026'],['D71','Refreshed valuation'],
+    ['G71','https://github.com/susayold/mwg-dmx-ipo-valuation/blob/main/model/MWG_DMX_IPO_SOTP_Model.xlsx']]){
+    const snapshot=JSON.parse(gunzipSync(Buffer.from(original,'base64')));
+    snapshot.sheets.find(s=>s.name==='Sources').rows.find(r=>r[0]===71)[1].find(c=>c[0]===cell)[1]=value;
+    const mutant=viewer.replace(original,gzipSync(JSON.stringify(snapshot)).toString('base64'));
+    const ui=openInlineViewer(mutant,new URL('?sheet=Sources&cell=E71',entry));
+    await ui.loaded('Sources · 6 / 7');
+    assert.equal(ui.n('direct-saved-input').hidden,true,'No stale frozen model route on changed '+cell);
+  }
+}
 async function verifyShareCountNotePage(html){
   const pdf='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf';
   const path=new URL('file:///extracted/DMX-draft/deals-work-sample/web/dmx-workbook.html?sheet=Sources&cell=C52');
@@ -1458,6 +1502,7 @@ await verify(viewer);
 await verifyPrintEvidenceScope(viewer);
 await verifyFocusedCellContext(viewer);
 await verifyShareCountNotePage(viewer);
+await verifyFrozenJulyLocalFallback(viewer);
 await verifyLeaseCommitmentNotePage(viewer);
 await verifyShareRollForwardProof(viewer);
 await verifyTreasuryProofUnits(viewer);
@@ -1579,6 +1624,7 @@ const probes=[
 ];
 if(options['self-test']){
   await verifyUnsafeFilingLinksStayInert();
+  await verifyAlteredFrozenJulyEvidenceStaysInert();
   await verifyOutOfScopeTreasuryLiteralsStayInert();
   await verifyAlteredShareMetadataStaysInert();
   await verifyAlteredLeaseMetadataStaysInert();
@@ -1591,5 +1637,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (38 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
+console.log('PASS: frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (38 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));

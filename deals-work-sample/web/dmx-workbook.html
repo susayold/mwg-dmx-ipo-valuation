@@ -156,6 +156,28 @@ function sourceRegisterLink(sheet,addr,val,row){
 function setDirectSavedInput(formula,selectedAddress=''){
  const trace=byId('direct-saved-input');
  trace.hidden=true;trace.replaceChildren();
+ // Offer the exact July model already included in the full repository, not a substitute current filing.
+ if(grid.dataset.book==='evidence'&&currentSheet==='Sources'&&!formula&&selectedAddress==='E71'){
+  const row=data.sheets.find(s=>s.name==='Sources')?.rows.find(r=>r[0]===71)?.[1];
+  const field=col=>row?.find(c=>c[0]===col+'71')?.[1];
+  const frozen='https://github.com/susayold/mwg-dmx-ipo-valuation/blob/43975feee47b9a68fabe67e63b847df0722c9ce2/model/MWG_DMX_IPO_SOTP_Model.xlsx';
+  const native=field('B')==='FROZEN'&&field('C')==='13 Jul 2026'&&
+   field('D')==='MWG–DMX frozen July vintage; not recalculated by this workpaper'&&
+   sourceRegisterLink('Sources','E71',field('E'),row)?.href===frozen;
+  if(native){
+   const local=document.createElement('a');
+   local.href='../../model/MWG_DMX_IPO_SOTP_Model.xlsx';
+   local.setAttribute('download','MWG_DMX_IPO_SOTP_Model.xlsx');
+   local.textContent='Download frozen July model from full checkout';
+   const online=document.createElement('a');
+   online.href=frozen;online.textContent='Open pinned GitHub copy (new tab)';
+   online.target='_blank';online.rel='noopener noreferrer';
+   trace.append('Frozen 13 July valuation; not recalculated by this workpaper. ',local,
+    ' (requires the full repository and its model folder; not included in a case-only copy). ',online,
+    '. Verify SHA-256: 5bd8cd822fdb2a1192fb21e5cece94da797cc4b979d05feed7131d6536d6d11d.');
+   trace.hidden=false;return;
+  }
+ }
  // The native register groups notes. Expose the exact filed page for the two share-count inputs.
  if(grid.dataset.book==='evidence'&&currentSheet==='Sources'&&!formula&&(selectedAddress==='C52'||selectedAddress==='C53')){
   const number=Number(selectedAddress.slice(1));
