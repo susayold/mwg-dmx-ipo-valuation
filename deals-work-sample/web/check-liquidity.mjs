@@ -173,12 +173,47 @@ for(const [params,basis,delta] of [
  assert.equal(val('scope-delta'),delta,'A fresh permalink must reproduce the selected comparison');
  assert.equal(elements['scope-link'].href,localEntry+'?scope='+basis+'#comparison','Permalink stays local and canonical');
 }
-console.log('Checks passed: source structure, static values, both comparison bases, browser history resync, portable pinned basis, status, and all three sort modes with history restoration. No browser layout test in this script.');
-
 const viewer=fs.readFileSync(path.join(path.dirname(file),'dmx-workbook.html'),'utf8');
 const packet=viewer.match(/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/);
 assert.ok(packet,'Workbook viewer carries an embedded local dataset');
 const embedded=JSON.parse(zlib.gunzipSync(Buffer.from(packet[1].trim(),'base64')));
+// This is an accounting coverage ratio, not the bank-debt scenario or cash available at a due date.
+assert.equal(embedded.file,'DMX_Post_IPO_Workpaper.xlsx');
+const sourceCells=new Map(embedded.sheets.find(sheet=>sheet.name==='Sources').rows.flatMap(([,cells])=>cells.map(([address,value])=>[address,value])));
+const coverageInput=(row,label,role)=>{
+ assert.equal(sourceCells.get('B'+row),label);
+ assert.equal(sourceCells.get('E'+row),'VND');
+ assert.equal(sourceCells.get('F'+row),role);
+ const raw=sourceCells.get('C'+row);
+ assert.match(raw,/^\d{1,3}(?:,\d{3})+$/, 'Coverage input must be a whole-VND balance: Sources!C'+row);
+ return BigInt(raw.replaceAll(',',''));
+};
+const cash=coverageInput(19,'Cash and equivalents, BS 110','BS-A');
+const holdings=coverageInput(20,'Short-term investments, BS 120','BS-A');
+const borrowing=coverageInput(26,'Short-term debt, BS 321','BS-L');
+assert.equal(cash,BigInt(filed.sepCash));
+assert.equal(holdings,BigInt(filed.sepInvest));
+assert.ok(borrowing>0n,'Coverage ratio requires positive filed short-term borrowings');
+const coverageMultiple=(numerator)=>{
+ const cents=(200n*numerator+borrowing)/(2n*borrowing);
+ return `${cents/100n}.${String(cents%100n).padStart(2,'0')}`;
+};
+const checkTreasuryCoverage=html=>{
+ const text=html.match(/<h3>Confirm liquidity by due date<\/h3>\s*<p>([\s\S]*?)<\/p>/)?.[1]??'';
+ const proof=text.match(/^At 30 Sep, cash alone covers <strong>([\d.]+)×<\/strong> short-term borrowings; cash plus all short-term investments covers <strong>([\d.]+)×<\/strong> on paper\./);
+ assert.ok(proof,'Treasury coverage must show cash alone and cash plus all short-term investments over short-term borrowings');
+ assert.deepEqual(proof.slice(1),[coverageMultiple(cash),coverageMultiple(cash+holdings)],
+   'Treasury coverage ratios must tie to filed September BS codes 110, 120 and 321');
+ assert.match(text,/Confirm maturities, pledges and amounts available when needed before giving cash-like credit\./,
+   'Treasury coverage is not proof of payment-date cash');
+ return proof[0];
+};
+const coverageCopy=checkTreasuryCoverage(source);
+assert.throws(()=>checkTreasuryCoverage(source.replace(coverageCopy,coverageCopy.replace('all short-term investments','ordinary time deposits'))),
+ /Treasury coverage must show cash alone and cash plus all short-term investments/);
+assert.throws(()=>checkTreasuryCoverage(source.replace(coverageCopy,
+ coverageCopy.replace(`>${coverageMultiple(cash+holdings)}×</strong>`,`>${coverageMultiple(cash)}×</strong>`))),
+ /Treasury coverage ratios must tie to filed September BS codes/);
 const deepLinks=[...source.matchAll(/href="(\.\/dmx-workbook\.html\?[^"]+)"/g)].map(x=>new URL(x[1].replaceAll('&amp;','&'),'https://draft.invalid/case/'));
 const workbookSection=source.split('<section id="workbook">')[1]?.split('</section>')[0]??'';
 const workbookLinks=[...workbookSection.matchAll(/href="\.\/dmx-workbook\.html\?[^"]+"/g)];
@@ -193,4 +228,5 @@ const verified=deepLinks.map(link=>{
  assert.ok(cell[1]!==''&&cell[1]!==null,'Workbook '+name+'!'+addr+' contains a saved value');
  return name+'!'+addr+': '+cell[1];
 });
+console.log('Checks passed: static evidence rows, filed Treasury coverage, both comparison bases, history and source links. No browser layout test in this script.');
 console.log('Workpaper deep links:',verified.join(' · '));
