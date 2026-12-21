@@ -173,9 +173,19 @@ function noSelection(ui){
 function verifyPublicDownloadTargets(html){
   const filing=html.match(/<a\b[^>]*\bid="download"\s+href="([^"]+)"\s+download>/)?.[1];
   assert.equal(filing,'../'+evidenceFile,'Filing archive download target');
-  const noJs=html.match(/<noscript>([\s\S]*?)<\/noscript>/)?.[1]??'';
-  assert.deepEqual(hrefs(noJs),['../'+evidenceFile,'../'+treasuryFile],
-    'No-JavaScript view must still offer both sibling workbooks');
+  assert.match(html,/<title>DMX \| Saved workbook viewer<\/title>/,'Static title must not claim a selected workbook');
+  const offlineCss=html.match(/<noscript><style>([^<]+)<\/style><\/noscript>/)?.[1]??'';
+  assert.match(offlineCss,/#evidence-mode,#treasury-mode,main\{display:none\}/,
+    'No-JavaScript view must hide mode-specific headings and the inactive inspector');
+  const noJs=html.match(/<noscript>(<div id="offline-viewer">[\s\S]*?)<\/noscript>/)?.[1]??'';
+  assert.match(noJs,/<h1>DMX \| Saved workbook viewer<\/h1>[\s\S]+No workbook or cell was opened/,
+    'No-JavaScript fallback cannot claim to have opened a workbook or cell');
+  const fallbackDownloads=[...noJs.matchAll(/<a\b[^>]*\bhref="([^"]+)"\s+download>([^<]+)<\/a>/g)]
+    .map(([,href,label])=>[href,label]);
+  assert.deepEqual(fallbackDownloads,[
+    ['../'+evidenceFile,'Download filing evidence XLSX'],
+    ['../'+treasuryFile,'Download editable treasury sensitivity XLSX'],
+  ],'No-JavaScript downloads must visibly distinguish the two exact sibling workbooks');
   const primary=html.match(/<div id="treasury-mode"[^>]*>[\s\S]*?<a\b[^>]*\bhref="([^"]+)"\s+download>/)?.[1];
   assert.equal(primary,'../'+treasuryFile,'Treasury primary download target');
   assert.equal(hash(readFileSync(resolve(base,'web',primary))),treasurySha,'Treasury exact binary');
@@ -1473,6 +1483,10 @@ const probes=[
   ['filing briefing is network-only','href="./dmx-ipo-liquidity.html#evidence"',
     'href="https://case.invalid/guide"',/Filing mode must link to the bundled source briefing/],
   ['wrong filing fallback','id="download" href="../'+evidenceFile+'"','id="download" href="../'+treasuryFile+'"',/Filing archive download target/],
+  ['no-JavaScript shows the filing mode','#evidence-mode,#treasury-mode,main{display:none}',
+    '#treasury-mode,main{display:none}',/hide mode-specific headings/],
+  ['no-JavaScript sensitivity silently downloads filing','href="../'+treasuryFile+'" download>Download editable treasury sensitivity XLSX',
+    'href="../'+evidenceFile+'" download>Download editable treasury sensitivity XLSX',/visibly distinguish the two exact sibling workbooks/],
   ['duplicate embedded and archive downloads','  event.preventDefault();\n }catch{/* Leave the archive','  /* Do not cancel */\n }catch{/* Leave the archive',/Embedded download must not also trigger/],
   ['lost cold keyboard return'," link.focus({preventScroll:true});\n}\n// BFCache"," /* no cold focus */\n}\n// BFCache",/Exact cold Back restores the initiating proof anchor/],
   ['unknown explicit workbook silently falls back',
@@ -1515,4 +1529,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (36 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
+  +(options['self-test']?' (38 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
