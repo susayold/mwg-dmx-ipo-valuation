@@ -186,6 +186,41 @@ function setDirectSavedInput(formula,selectedAddress=''){
   addLink(name,address,name+'!'+address+' · '+label);
   trace.hidden=false;return;
  }
+ // Only these archived July figures share the signed plan section; October retains the use section.
+ const isPlanBridge=currentSheet==='IPO Bridge'&&['C15','C16'].includes(selectedAddress);
+ const isPlanRaw=currentSheet==='Sources'&&!formula&&['C11','C12'].includes(selectedAddress);
+ if(grid.dataset.book==='evidence'&&(isPlanBridge||isPlanRaw)){
+  const isDebtPlan=['C16','C12'].includes(selectedAddress);
+  const [n,sourceLabel,sourceNote,amount,label,saved,expectedFormula]=isDebtPlan?
+   [12,'Debt repayment, July plan','7 Jul NQ15 allocation','13,215,080,000,000','Planned proceeds for debt','13,215.080','=C14-C15']:
+   [11,'Issue costs, July plan','7 Jul NQ15 estimate','100,000,000,000','Estimated issue costs','100.000',"='Sources'!C11/1000000000"];
+  const row=(sheet,num)=>data.sheets.find(s=>s.name===sheet)?.rows.find(r=>r[0]===num)?.[1];
+  const field=(cells,address)=>cells?.find(c=>c[0]===address);
+  const value=(cells,address)=>field(cells,address)?.[1];
+  const raw=row('Sources',n), register=row('Sources',60), rawAddress='C'+n;
+  const use=sourceRegisterLink('Sources','E60',value(register,'E60'),register);
+  const matches=data.sheets.find(s=>s.name==='Sources')?.rows.filter(([num,cells])=>num>=59&&num<=80&&value(cells,'B'+num)==='USE');
+  if(value(raw,'B'+n)===sourceLabel&&value(raw,rawAddress)===amount&&!field(raw,rawAddress)?.[2]&&
+     value(raw,'E'+n)==='VND'&&value(raw,'F'+n)==='USE'&&value(raw,'G'+n)===sourceNote&&
+     matches?.length===1&&matches[0][0]===60&&value(register,'C60')==='23 Oct 2026'&&
+     use?.document==='DMX 23 Oct use-of-proceeds report; 7 Jul vs 22 Oct approved use'&&
+     use.href==='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/4d/fa/4dfa46ec924cbb67faaf0176b3470c8b.pdf#page=3'&&
+     (isPlanRaw||(formula===expectedFormula&&sel?.dataset.val===saved&&
+       value(row('IPO Bridge',13),'B13')==='7 July Board plan'&&
+       value(row('IPO Bridge',Number(selectedAddress.slice(1))),'B'+selectedAddress.slice(1))===label))){
+   if(isPlanBridge){
+    trace.append(isDebtPlan?'Independently reported July plan (whole VND, no recalculation): ':'Direct saved input (whole VND, no recalculation): ');
+    addLink('Sources',rawAddress,'Sources!'+rawAddress+' · '+sourceLabel);
+    trace.append(' · ');
+   }
+   const plan=document.createElement('a');
+   plan.href=new URL('#page=2',use.href).href;
+   plan.textContent='Signed report: 7 July Board plan (PDF p. 2, opens in a new tab)';
+   plan.target='_blank';plan.rel='noopener noreferrer';
+   trace.append(plan,'. Estimate and planned use, not October reported amounts or bank payment dates.');
+   trace.hidden=false;return;
+  }
+ }
  // The reported opening amount ties to Note 36; the ordinary BS asset link stays on page 5.
  if(grid.dataset.book==='evidence'&&currentSheet==='Sources'&&selectedAddress==='D20'&&!formula){
   const rows=data.sheets.find(s=>s.name==='Sources')?.rows;

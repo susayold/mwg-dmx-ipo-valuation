@@ -1596,6 +1596,63 @@ async function verifyFocusedCellContext(html){
   treasury.tab(0);
   assert.equal(treasury.n('cell-accessible-context').textContent,'');
 }
+
+async function verifyJulyPlanProof(html){
+  const signed='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/4d/fa/4dfa46ec924cbb67faaf0176b3470c8b.pdf#page=2';
+  const scoped=[
+    ['IPO Bridge','C15','100.000',"='Sources'!C11/1000000000",'C11'],
+    ['IPO Bridge','C16','13,215.080','=C14-C15','C12'],
+    ['Sources','C11','100,000,000,000',null,null],
+    ['Sources','C12','13,215,080,000,000',null,null],
+  ];
+  for(const [sheet,cell,value,formula,raw] of scoped){
+    const ui=openInlineViewer(html,new URL('?sheet='+encodeURIComponent(sheet)+'&cell='+cell,entry));
+    await ui.loaded(sheet+(raw?' · 2 / 7':' · 6 / 7'));
+    expectCell(ui,{file:evidenceFile,sheet,cell,value,formula,path:'./dmx-workbook.html?sheet='+encodeURIComponent(sheet)+'&cell='+cell});
+    const line=ui.n('direct-saved-input');
+    const links=line.children.filter(c=>c?.tag==='a');
+    assert.equal(line.hidden,false,'Exact July plan must show its evidence');
+    assert.deepEqual([...links].map(c=>c.href),raw?['./dmx-workbook.html?sheet=Sources&cell='+raw,signed]:[signed],'Exact July plan must land at its signed plan section, not the October comparison');
+    assert.match(line.children.filter(c=>typeof c==='string').join(' '),/Estimate and planned use, not October reported amounts or bank payment dates/);
+    assert.equal(links.at(-1).target,'_blank');
+    assert.equal(links.at(-1).rel,'noopener noreferrer');
+  }
+  for(const [cell,source,register] of [['C21','C13','E66'],['C27','C16','E60'],['C28','C17','E60']]){
+    const ui=openInlineViewer(html,new URL('?sheet=IPO%20Bridge&cell='+cell,entry));
+    await ui.loaded('IPO Bridge · 2 / 7');
+    const links=ui.n('direct-saved-input').children.filter(c=>c?.tag==='a');
+    assert.deepEqual([...links].map(c=>c.href),[source,register].map(addr=>'./dmx-workbook.html?sheet=Sources&cell='+addr),'September and October must keep their own source register routes');
+  }
+  for(const [cell,page] of [['E60',3],['E66',11]]){
+    const ui=openInlineViewer(html,new URL('?sheet=Sources&cell='+cell,entry));
+    await ui.loaded('Sources · 6 / 7');
+    assert.equal(new URL(ui.cell(cell).querySelector('a[href]').href).hash,'#page='+page);
+  }
+}
+async function verifyAlteredJulyPlanProofStaysInert(html){
+  const packet=html.match(/<script id="data"[^>]*>([^<]+)<\/script>/)?.[1];
+  assert.ok(packet);
+  for(const [sheet,row,field,part,value,target] of [
+    ['Sources',11,'C11',1,'108,432,940,000','C15'],
+    ['Sources',11,'G11',1,'23 Oct actual','C15'],
+    ['Sources',11,'F11',1,'IPO','C15'],
+    ['Sources',59,'B59',1,'USE','C15'],
+    ['Sources',12,'E12',1,'VND bn','C16'],
+    ['Sources',60,'C60',1,'30 Sep 2026','C16'],
+    ['Sources',60,'G60',1,'https://example.invalid/use.pdf#page=3','C16'],
+    ['IPO Bridge',13,'B13',1,'23 October use-of-proceeds report','C16'],
+    ['IPO Bridge',16,'C16',2,'=C28','C16'],
+  ]){
+    const native=JSON.parse(gunzipSync(Buffer.from(packet,'base64')).toString('utf8'));
+    native.sheets.find(s=>s.name===sheet).rows.find(r=>r[0]===row)[1].find(c=>c[0]===field)[part]=value;
+    const mutant=html.replace(packet,gzipSync(JSON.stringify(native)).toString('base64'));
+    const ui=openInlineViewer(mutant,new URL('?sheet=IPO%20Bridge&cell='+target,entry));
+    await ui.loaded('IPO Bridge · 2 / 7');
+    assert.equal(ui.n('address').textContent,target,'Keep the underlying archived cell selectable even without trusted July lineage');
+    assert.equal(ui.n('direct-saved-input').children.some(c=>c?.tag==='a'&&c.textContent.startsWith('Signed report: 7 July Board plan')),false,'Do not assign a signed July plan role when exact metadata or formulas differ: '+field);
+  }
+}
+
 async function verifyIpoCrossBasisCautions(html){
   const ui=openInlineViewer(html,new URL('?sheet=IPO%20Bridge&cell=C30',entry));
   await ui.loaded('IPO Bridge · 2 / 7');
@@ -1854,6 +1911,7 @@ await verifyCashFlowTieOut(viewer);
 await verifyEquityNoteProof(viewer);
 await verifyOpeningReclassificationProof(viewer);
 await verifyIpoCrossBasisCautions(viewer);
+await verifyJulyPlanProof(viewer);
 await verifyPrintEvidenceScope(viewer);
 await verifyFocusedCellContext(viewer);
 await verifyTradeStockBasis(viewer);
@@ -1994,6 +2052,7 @@ if(options['self-test']){
   await verifyAlteredTradeStockMetadataStaysInert();
   await verifyAlteredIpoUnitsStayInert();
   await verifyAlteredIpoCrossBasisCautionsStayInert();
+  await verifyAlteredJulyPlanProofStaysInert(viewer);
   await verifyAlteredCashFlowTieOutStaysInert();
   await verifyAlteredEquityProofStaysInert();
   await verifyAlteredOpeningReclassificationProofStaysInert();
@@ -2004,5 +2063,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: Exact signed opening reclassification, separate signed IPO equity components, period-matched CFO filing and reconciliation links, exact IPO cross-basis caller cautions, exact trade stock period/scale, exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 8 rejected trade-stock provenance mutations, 4 rejected IPO unit mutations, 6 rejected IPO-basis mutations, 8 rejected CFO tie-out mutations, 8 rejected equity-note mutations, 8 rejected opening-reclassification mutations and 9 Treasury unit variants).':'.'));
+console.log('PASS: Exact July plan scope, signed opening reclassification, separate signed IPO equity components, period-matched CFO filing and reconciliation links, exact IPO cross-basis caller cautions, exact trade stock period/scale, exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (9 rejected July plan mismatches, 39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 8 rejected trade-stock provenance mutations, 4 rejected IPO unit mutations, 6 rejected IPO-basis mutations, 8 rejected CFO tie-out mutations, 8 rejected equity-note mutations, 8 rejected opening-reclassification mutations and 9 Treasury unit variants).':'.'));
