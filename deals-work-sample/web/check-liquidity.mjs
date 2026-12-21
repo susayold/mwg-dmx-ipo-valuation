@@ -27,7 +27,11 @@ const quarterSources=[...quarterProof.matchAll(/<a href="([^"]+)" target="_blank
 assert.deepEqual(quarterSources,[
  'https://static2.vietstock.vn/vietstock/2026/9/3/20260828___dmx___bctc_hop_nhat__da_kiem_toan__v___esign.pdf#page=13',
  'https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10',
-],'The implied quarter links both signed cumulative cash-flow pages, without leaving the case');
+ 'https://static2.vietstock.vn/vietstock/2026/9/3/20260828___dmx___bctc_hop_nhat__da_kiem_toan__v___esign.pdf#page=14',
+ 'https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=11',
+],'The implied quarter links all four original and financing cumulative cash-flow pages, without leaving the case');
+const quarterCashBalance=quarterProof.match(/<p class="small" id="quarter-cash-balance-bridge">([\s\S]*?)<\/p>/)?.[1]??'';
+assert.match(quarterCashBalance,/consolidated cash and equivalents rose <strong>1,817\.603<\/strong> from 30 June to 30 September 2026[\s\S]*9M-minus-H1 bridge \(VND bn\)[\s\S]*−5,592\.126[\s\S]*operating and investing combined[\s\S]*\+7,409\.676[\s\S]*from financing[\s\S]*\+0\.053[\s\S]*exchange effects[\s\S]*Borrowing proceeds less principal repayments were a <strong>681\.311 outflow[\s\S]*does not establish payment-date cash availability or identify which funds paid a lender/,'Cash bridge preserves the consolidated interval, signed flows and availability boundary');
 assert.ok(!/<script\s+src=/.test(source),'No external JS dependencies');
 const make=()=>({dataset:{},style:{},textContent:'',hidden:true,attributes:{},events:{},setAttribute(k,v){this.attributes[k]=v},addEventListener(k,fn){this.events[k]=fn}});
 const elements=Object.fromEntries(ids.map(id=>[id,make()]));
