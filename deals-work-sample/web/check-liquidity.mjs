@@ -180,12 +180,13 @@ const embedded=JSON.parse(zlib.gunzipSync(Buffer.from(packet[1].trim(),'base64')
 // This is an accounting coverage ratio, not the bank-debt scenario or cash available at a due date.
 assert.equal(embedded.file,'DMX_Post_IPO_Workpaper.xlsx');
 const sourceCells=new Map(embedded.sheets.find(sheet=>sheet.name==='Sources').rows.flatMap(([,cells])=>cells.map(([address,value])=>[address,value])));
-const filedWholeVnd=(row,label,role)=>{
+const filedWholeVnd=(row,label,role,column='C')=>{
  assert.equal(sourceCells.get('B'+row),label);
  assert.equal(sourceCells.get('E'+row),'VND');
  assert.equal(sourceCells.get('F'+row),role);
- const raw=sourceCells.get('C'+row);
- assert.match(raw,/^\d{1,3}(?:,\d{3})+$/, 'Filed input must be a whole-VND amount: Sources!C'+row);
+ const address=column+row;
+ const raw=sourceCells.get(address);
+ assert.match(raw,/^\d{1,3}(?:,\d{3})+$/, 'Filed input must be a whole-VND amount: Sources!'+address);
  return BigInt(raw.replaceAll(',',''));
 };
 const cash=filedWholeVnd(19,'Cash and equivalents, BS 110','BS-A');
@@ -214,6 +215,38 @@ assert.throws(()=>checkTreasuryCoverage(source.replace(coverageCopy,coverageCopy
 assert.throws(()=>checkTreasuryCoverage(source.replace(coverageCopy,
  coverageCopy.replace(`>${coverageMultiple(cash+holdings)}×</strong>`,`>${coverageMultiple(cash)}×</strong>`))),
  /Treasury coverage ratios must tie to filed September BS codes/);
+// The headline compares CFS 20 / reported IS 60 within each signed 9M period.
+const cashConversion=new Map(embedded.sheets.find(sheet=>sheet.name==='Cash Conversion')
+ .rows.flatMap(([,cells])=>cells.map(([address,...cell])=>[address,cell])));
+const reportedCfo=col=>filedWholeVnd(31,'Cash flow from operations (CFS 20)','CF-OP',col);
+const reportedPat=col=>filedWholeVnd(38,'Net profit after tax (IS 60)','IS-PAT',col);
+const cfoToPat=(numerator,denominator)=>{
+ assert.ok(denominator>0n,'A positive reported PAT is needed for this comparison');
+ const tenths=(2000n*numerator+denominator)/(2n*denominator);
+ return `${tenths/10n}.${tenths%10n}%`;
+};
+const expectedCfoRatios=[['D','9M 2025'],['C','9M 2026']].map(([col,period])=>{
+ assert.equal(cashConversion.get(col+'8')[0],period);
+ assert.equal(cashConversion.get(col+'10')[1],`='Sources'!${col}38/1000000000`);
+ assert.equal(cashConversion.get(col+'11')[1],`='Sources'!${col}31/1000000000`);
+ const expected=cfoToPat(reportedCfo(col),reportedPat(col));
+ assert.deepEqual(cashConversion.get(col+'14').slice(0,2),
+  [expected,`=IFERROR(${col}11/${col}10,"n.a.")`],`Cash Conversion!${col}14 must use CFO and PAT from the same 9M period`);
+ return expected;
+});
+const checkCfoRatioCopy=html=>{
+ const gate=html.match(/<div\b[^>]*\bid="cash-conversion-review"[^>]*>([\s\S]*?)<details\b/)?.[1]??'';
+ const claim=gate.match(/<p>9M operating cash flow \/ net profit after tax fell from <strong>([\d.]+%) to ([\d.]+%)<\/strong>/);
+ assert.ok(claim,'Controllership must identify 9M operating cash flow over net profit after tax');
+ assert.deepEqual(claim.slice(1),expectedCfoRatios,'Controllership ratio must tie to each signed 9M period, 2025 then 2026');
+ return claim[0];
+};
+const cfoRatioCopy=checkCfoRatioCopy(source);
+const wrongPatRatio=cfoToPat(reportedCfo('C'),reportedPat('D'));
+assert.throws(()=>checkCfoRatioCopy(source.replace(cfoRatioCopy,
+ cfoRatioCopy.replace(`to ${expectedCfoRatios[1]}`,`to ${wrongPatRatio}`))),/ratio must tie to each signed 9M period/);
+assert.throws(()=>checkCfoRatioCopy(source.replace(cfoRatioCopy,
+ cfoRatioCopy.replace(expectedCfoRatios.join(' to '),[...expectedCfoRatios].reverse().join(' to ')))),/ratio must tie to each signed 9M period/);
 // September financing cash and October debt use are different disclosures.
 const issueCash=Number(filedWholeVnd(13,'Cash from issuing shares (CFS 31)','CF-FIN'));
 assert.ok(Number.isSafeInteger(issueCash),'Signed code 31 cash must retain whole-VND precision');
@@ -261,5 +294,5 @@ const verified=deepLinks.map(link=>{
  assert.ok(cell[1]!==''&&cell[1]!==null,'Workbook '+name+'!'+addr+' contains a saved value');
  return name+'!'+addr+': '+cell[1];
 });
-console.log('Checks passed: static evidence rows, filed Treasury coverage, September financing lineage, both comparison bases, history and source links. No browser layout test in this script.');
+console.log('Checks passed: static evidence rows, filed Treasury coverage, same-period CFO/PAT, September financing lineage, both comparison bases, history and source links. No browser layout test in this script.');
 console.log('Workpaper deep links:',verified.join(' · '));
