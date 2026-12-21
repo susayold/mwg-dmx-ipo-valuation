@@ -1278,6 +1278,37 @@ async function verifyAlternateSourcePeriods(html){
     assert.equal(ui.n('saved-display').textContent,display,'Only the two verified alternate source periods are explicit');
   }
 }
+async function verifyPrintEvidenceScope(html){
+  assert.match(html,/@media print\{\s*\.print-only:not\(\[hidden\]\)\{display:block\}\s*#grid,\.grid-keyboard,/,
+    'Printing must omit the clipped workbook viewport and expose selected print evidence');
+  assert.match(html,/This printout shows only the selected saved cell, if any\./,
+    'The printout must not represent itself as a full worksheet');
+  const cases=[
+    ['?sheet=Sources&cell=D49','Sources · 6 / 7','Sources','D49','Trade payables, BS 311',evidenceFile],
+    ['?sheet=Cash%20Conversion&cell=C10','Cash Conversion · 4 / 7','Cash Conversion','C10','Net profit after tax · Period: 9M 2026',evidenceFile],
+    ['?sheet=Cash%20and%20Debt&cell=C18','Cash and Debt · 3 / 7','Cash and Debt','C18','Operating lease commitments · Period: 30 Sep 2026',evidenceFile],
+    ['?book=treasury&sheet=Filed%20Inputs&cell=C9','Filed Inputs · 2 / 2','Filed Inputs','C9','Short-term bank time deposits only · Unit: VND · Period: 30 Sep 2026',treasuryFile],
+  ];
+  for(const [query,name,sheet,cell,label,file] of cases){
+    const ui=openInlineViewer(html,new URL(query,entry));
+    await ui.loaded(name);
+    assert.equal(ui.n('print-context').textContent,label,'Print caption uses exact native row metadata');
+    assert.equal(ui.n('print-context').hidden,false);
+    assert.equal(ui.n('print-reference').textContent,cite(file,sheet,cell),'Print must include the complete cited workbook and cell');
+    assert.equal(ui.n('print-cell-source').hidden,true);
+    if(file===treasuryFile){
+      ui.clickCell('E9');
+      assert.equal(ui.n('print-context').hidden,true);
+      assert.equal(ui.n('print-cell-source').hidden,false);
+      assert.equal(ui.n('print-cell-source').href,ui.cell('E9').children[0]?.href);
+      assert.equal(ui.n('print-reference').textContent,cite(file,sheet,'E9'));
+    }
+    ui.tab(0);
+    assert.equal(ui.n('print-context').hidden,true,'Prevent a stale print amount caption after changing sheets');
+    assert.equal(ui.n('print-reference').textContent,'','Prevent a stale print citation after changing sheets');
+    assert.equal(ui.n('print-cell-source').hidden,true,'Prevent a stale print source after changing sheets');
+  }
+}
 async function verify(html){
   await verifyWorksheetNames(html);
   verifyPublicDownloadTargets(html);
@@ -1394,6 +1425,7 @@ async function verify(html){
 }
 
 await verify(viewer);
+await verifyPrintEvidenceScope(viewer);
 await verifyShareCountNotePage(viewer);
 await verifyLeaseCommitmentNotePage(viewer);
 await verifyShareRollForwardProof(viewer);
@@ -1528,5 +1560,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+console.log('PASS: exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
   +(options['self-test']?' (38 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
