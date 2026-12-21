@@ -46,5 +46,13 @@ reject(l,lambda s:s.replace("juneCash:3541409737059,juneInvest:27813466977288",
                             "juneCash:3542409737059,juneInvest:27812466977288"),"Reviewed June code 110")
 reject(l,lambda s:s.replace("juneInvest:27813466977288","juneInvest:27813466977289"),"Reviewed June code 120")
 reject(l,lambda s:s.replace("juneEscrow:13315080000000","juneEscrow:13315080000001"),"Reviewed June code 165")
-print("PASS: 1 exact positive + 10 source mutations; no model, workpaper or website changes")
+# End totals can still tie when driver rows are changed in opposite directions.
+def offset_cash_drivers(j):
+    change_cell(j,"Sources","C41","(7,757,022,425,953)")
+    change_cell(j,"Sources","C42","4,062,601,350,266")
+reject(w,lambda s:with_packet(s,offset_cash_drivers),"Sources!C41 does not match original XLSX signed VND")
+reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","B42","Payables cash effect (CFS 110)")),"Statutory code mismatch: 11")
+reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","F42","BS-L")),"Statutory source role mismatch: 11")
+reject(w,lambda s:with_packet(s,lambda j:change_cell(j,"Sources","G42","Standalone Q3 trade payable balance")),"Sources!G42 does not match original XLSX source metadata")
+print("PASS: 1 exact positive + 14 source mutations; no model, workpaper or website changes")
 

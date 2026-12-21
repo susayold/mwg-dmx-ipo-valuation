@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Build and check portable DMX post-IPO native Power BI source. Standard library only."""
 import argparse, base64, gzip, hashlib, json, math, re
-from pathlib import Path
+from decimal import Decimal, InvalidOperation
+from pathlib import Path, PurePosixPath
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 NAME="DMX_Post_IPO_Desk_Review"
 ROOT="https://developer.microsoft.com/json-schemas/fabric/"
@@ -33,6 +36,50 @@ def model_table(name,cols,rows,measures):
     casts=", ".join("{"+q(k)+", "+typ+"}" for k,typ in cols)
     s+=f"\n\tpartition {name} = m\n\t\tmode: import\n\t\tsource =\n\t\t\tlet\n\t\t\t    Raw = #table({{{keys}}}, {{{rowm}}}),\n\t\t\t    Typed = Table.TransformColumnTypes(Raw, {{{casts}}}, \"en-US\")\n\t\t\tin\n\t\t\t    Typed\n"
     return s
+
+def check_native_cash_source(path, origin, categories, amount, gate):
+    # Check only the cash-conversion feed against the local filed workpaper.
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    rid = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+    with ZipFile(path) as archive:
+        def xml(member):
+            return ET.fromstring(archive.read(member))
+        sheets = xml("xl/workbook.xml").findall(ns + "sheets/" + ns + "sheet")
+        sources = [s for s in sheets if s.get("name") == "Sources"]
+        gate(len(sources) == 1, "Original XLSX must have one Sources worksheet")
+        rels = [r for r in xml("xl/_rels/workbook.xml.rels") if r.get("Id") == sources[0].get(rid)]
+        gate(len(rels) == 1 and rels[0].get("TargetMode") != "External", "Original XLSX Sources target must be internal")
+        target = rels[0].get("Target", "")
+        part = target.lstrip("/") if target.startswith("/") else str(PurePosixPath("xl") / target)
+        native = {}
+        fields = {col + str(row) for row, *_ in categories for col in "BCDEFG"}
+        for cell in xml(part).findall(ns + "sheetData/" + ns + "row/" + ns + "c"):
+            addr = cell.get("r")
+            if addr in fields:
+                gate(addr not in native, f"Original XLSX Sources!{addr}: duplicate input")
+                native[addr] = cell
+        gate(set(native) == fields, "Original XLSX cash-conversion sources are incomplete")
+        strings = ["".join(t.text or "" for t in si.iter(ns + "t"))
+                   for si in xml("xl/sharedStrings.xml")] if "xl/sharedStrings.xml" in archive.namelist() else []
+        for addr, cell in native.items():
+            gate(cell.find(ns + "f") is None, f"Original XLSX Sources!{addr}: expected a filed value, not a formula")
+            kind, raw = cell.get("t", "n"), cell.findtext(ns + "v")
+            if addr[0] in "CD":
+                try:
+                    value = Decimal(raw) if kind == "n" and raw is not None else None
+                except InvalidOperation:
+                    value = None
+                gate(value is not None and value.is_finite() and value == amount(addr[0], int(addr[1:])),
+                     f"Cash feed Sources!{addr} does not match original XLSX signed VND")
+            else:
+                if kind == "s" and raw is not None and raw.isdigit() and int(raw) < len(strings):
+                    raw = strings[int(raw)]
+                elif kind == "inlineStr":
+                    raw = "".join(t.text or "" for t in cell.iter(ns + "t"))
+                elif kind != "str":
+                    raw = None
+                gate(raw is not None and raw == origin.get(addr),
+                     f"Cash feed Sources!{addr} does not match original XLSX source metadata")
 
 def build(repo):
     case=repo/"deals-work-sample"
@@ -79,12 +126,15 @@ def build(repo):
     fc=[]
     for row,k,code,part in categories:
         a=amount("D",row);b=amount("C",row)
-        gate(("CFS "+code) in origin["B"+str(row)] if row!=38 else "IS 60" in origin["B38"],"Statutory code mismatch: "+code)
+        code_name, role = ("IS", "IS-PAT") if row == 38 else ("CFS", "CF-OP")
+        gate(origin["B"+str(row)].endswith(f" ({code_name} {code})"), "Statutory code mismatch: "+code)
+        gate(origin.get("F"+str(row)) == role, "Statutory source role mismatch: "+code)
         fc.append((k,code,part,bn(a),bn(b),bn(b-a),f"Sources!C{row}/D{row}"))
     inc=lambda row:amount("C",row)-amount("D",row)
     wc=sum(inc(i) for i in (40,41,42,43))
     cfo=inc(31)
     gate(all(sum(amount(col,i) for i in range(39,46))==amount(col,31) for col in ("C","D")) and inc(39)+wc+inc(44)+inc(45)==cfo,"CFS cash flow failed exact VND reconciliation")
+    check_native_cash_source(case/"DMX_Post_IPO_Workpaper.xlsx", origin, categories, amount, gate)
     cfg=find(r"\bconst amounts\s*=\s*\{([^}]+)\};",liquidity.read_text(encoding="utf-8"),"Missing or duplicated owned liquidity data contract")
     token=r"\s*(juneCash|juneInvest|juneEscrow|sepCash|sepInvest)\s*:\s*([0-9]+)\s*"
     pairs=[re.fullmatch(token,s) for s in cfg.strip().split(",")]
