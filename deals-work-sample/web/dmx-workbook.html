@@ -180,6 +180,27 @@ function setDirectSavedInput(formula,selectedAddress=''){
   addLink(name,address,name+'!'+address+' · '+label);
   trace.hidden=false;return;
  }
+ // Link the two published CFO lines to their independent CFS totals and arithmetic residuals.
+ if(grid.dataset.book==='evidence'&&currentSheet==='Cash Conversion'&&['C24','D24'].includes(selectedAddress)){
+  const col=selectedAddress[0], current=col==='C', period=current?'9M 2026':'9M 2025';
+  const check=current?18:19, raw=col+'31', residual='C'+check;
+  const row=(sheet,number)=>data.sheets.find(s=>s.name===sheet)?.rows.find(r=>r[0]===number)?.[1];
+  const field=(cells,address)=>cells?.find(c=>c[0]===address);
+  const read=(cells,address)=>field(cells,address)?.[1];
+  const source=row('Sources',31), control=row('Checks',check);
+  if(formula!=='='+col+'16+'+col+'21+SUM('+col+'22:'+col+'23)'||
+     read(row('Cash Conversion',8),col+'8')!==period||read(row('Cash Conversion',24),'B24')!=='Calculated CFO'||
+     read(source,'B31')!=='Cash flow from operations (CFS 20)'||read(source,'E31')!=='VND'||read(source,'F31')!=='CF-OP'||
+     read(source,'G31')!=='9M 2026 and 9M 2025'||!read(source,raw)||field(source,raw)?.[2]||
+     read(control,'B'+check)!==(current?'9M26 CFO roll-forward':'9M25 CFO roll-forward')||
+     read(control,'E'+check)!==(current?'Independent CFS 20':'Independent prior CFS 20')||
+     !read(control,residual)||field(control,residual)?.[2]!=="='Cash Conversion'!"+selectedAddress+"-'Sources'!"+raw+'/1000000000')return;
+  trace.append(period+' CFO tie-out (no recalculation): ');
+  addLink('Sources',raw,'Sources!'+raw+' · Reported CFS code 20 (whole VND)');
+  trace.append(' · ');
+  addLink('Checks',residual,'Checks!'+residual+' · Saved reconciliation difference (VND bn)');
+  trace.hidden=false;return;
+ }
  // Offer the exact July model already included in the full repository, not a substitute current filing.
  if(grid.dataset.book==='evidence'&&currentSheet==='Sources'&&!formula&&selectedAddress==='E71'){
   const row=data.sheets.find(s=>s.name==='Sources')?.rows.find(r=>r[0]===71)?.[1];

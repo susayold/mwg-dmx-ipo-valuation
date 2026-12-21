@@ -1043,6 +1043,64 @@ async function verifyAlteredReviewCalculationsStayInert(){
   }
 }
 
+async function verifyCashFlowTieOut(html){
+  const ui=openInlineViewer(html,new URL('?sheet=Cash%20Conversion&cell=C24',entry));
+  await ui.loaded('Cash Conversion · 4 / 7');
+  for(const [col,period,shown,raw,check] of [
+    ['C','9M 2026','1,465.063','1,465,062,854,646','C18'],
+    ['D','9M 2025','4,947.012','4,947,011,802,763','C19'],
+  ]){
+    const address=col+'24', source=col+'31';
+    ui.clickCell(address);
+    expectCell(ui,{file:evidenceFile,sheet:'Cash Conversion',cell:address,value:shown,
+      formula:'='+col+'16+'+col+'21+SUM('+col+'22:'+col+'23)',path:'./dmx-workbook.html?sheet=Cash%20Conversion&cell='+address});
+    const trace=ui.n('direct-saved-input'), [reported,independent]=trace.children.filter(x=>x?.tag==='a');
+    assert.equal(trace.hidden,false,'Calculated CFO must expose its independent same-period filing and check at '+address);
+    assert.equal(trace.children[0],period+' CFO tie-out (no recalculation): ');
+    assert.deepEqual([reported.href,reported.textContent],[
+      './dmx-workbook.html?sheet=Sources&cell='+source,'Sources!'+source+' · Reported CFS code 20 (whole VND)']);
+    assert.deepEqual([independent.href,independent.textContent],[
+      './dmx-workbook.html?sheet=Checks&cell='+check,'Checks!'+check+' · Saved reconciliation difference (VND bn)']);
+    assert.ok([reported,independent].every(x=>typeof x.events.click==='function'),'Keep standard native Back and keyboard proof behavior');
+    const reportedView=openInlineViewer(html,new URL(reported.href,entry));
+    await reportedView.loaded('Sources · 6 / 7');
+    assert.equal(reportedView.cell(source).dataset.val,raw);
+    assert.equal(reportedView.n('saved-display').textContent,'Unit: VND');
+    const checks=openInlineViewer(html,new URL(independent.href,entry));
+    await checks.loaded('Checks · 7 / 7');
+    assert.equal(checks.cell(check).dataset.val,'0.000000');
+    assert.equal(checks.n('formula').textContent,"='Cash Conversion'!"+address+"-'Sources'!"+source+'/1000000000');
+  }
+  ui.clickCell('D23');
+  assert.equal(ui.n('direct-saved-input').children.find(x=>x?.tag==='a')?.href,'./dmx-workbook.html?sheet=Sources&cell=D45');
+  ui.clickCell('D31');
+  assert.equal(ui.n('direct-saved-input').hidden,true,'Never attach cash-flow proof to trade NWC stock');
+}
+
+async function verifyAlteredCashFlowTieOutStaysInert(){
+  const packet=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const stock=viewer.match(packet)?.[1];assert.ok(stock);
+  for(const [sheet,address,part,replacement,selected] of [
+    ['Cash Conversion','D8',1,'Quarter-end opening','D24'],
+    ['Cash Conversion','C24',2,'=C16+C21','C24'],
+    ['Sources','B31',1,'Net financing cash flow (CFS 40)','C24'],
+    ['Sources','F31',1,'CF-FIN','D24'],
+    ['Sources','D31',1,'','D24'],
+    ['Sources','C31',2,'=B31','C24'],
+    ['Checks','C19',2,"='Cash Conversion'!D24-'Sources'!C31/1000000000",'D24'],
+    ['Checks','E18',1,'Independent CFS 40','C24'],
+  ]){
+    const payload=JSON.parse(gunzipSync(Buffer.from(stock,'base64')));
+    const cells=payload.sheets.find(s=>s.name===sheet).rows.find(r=>r[0]===Number(address.slice(1)))[1];
+    cells.find(c=>c[0]===address)[part]=replacement;
+    const mutated=viewer.replace(stock,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const ui=openInlineViewer(mutated,new URL('?sheet=Cash%20Conversion&cell='+selected,entry));
+    await ui.loaded('Cash Conversion · 4 / 7');
+    assert.equal(ui.n('address').textContent,selected);
+    assert.equal(ui.n('direct-saved-input').hidden,true,'CFO evidence must stay inert on changed '+sheet+'!'+address);
+  }
+}
+
 async function verifyShareRollForwardProof(html){
   const url=new URL('?sheet=Checks&cell=C20',entry);
   const check=openInlineViewer(html,url);
@@ -1697,6 +1755,7 @@ async function verify(html){
 }
 
 await verify(viewer);
+await verifyCashFlowTieOut(viewer);
 await verifyIpoCrossBasisCautions(viewer);
 await verifyPrintEvidenceScope(viewer);
 await verifyFocusedCellContext(viewer);
@@ -1838,6 +1897,7 @@ if(options['self-test']){
   await verifyAlteredTradeStockMetadataStaysInert();
   await verifyAlteredIpoUnitsStayInert();
   await verifyAlteredIpoCrossBasisCautionsStayInert();
+  await verifyAlteredCashFlowTieOutStaysInert();
   await verifyNativeTreasuryUnitVariants();
   for(const [label,before,after,error] of probes){
     const mutant=viewer.replace(before,after);
@@ -1845,5 +1905,5 @@ if(options['self-test']){
     await assert.rejects(()=>verify(mutant),error,label);
   }
 }
-console.log('PASS: Exact IPO cross-basis caller cautions, exact trade stock period/scale, exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 8 rejected trade-stock provenance mutations, 4 rejected IPO unit mutations, 6 rejected IPO-basis mutations and 9 Treasury unit variants).':'.'));
+console.log('PASS: Period-matched CFO filing and reconciliation links, exact IPO cross-basis caller cautions, exact trade stock period/scale, exact Review-to-calculation links, Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
+  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected Review-proof mutations, 8 rejected trade-stock provenance mutations, 4 rejected IPO unit mutations, 6 rejected IPO-basis mutations, 8 rejected CFO tie-out mutations and 9 Treasury unit variants).':'.'));
