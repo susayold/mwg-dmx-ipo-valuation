@@ -1701,6 +1701,48 @@ async function verifyAlteredIpoCrossBasisCautionsStayInert(){
   }
 }
 
+async function verifyInventoryFlowBasis(html){
+  const note='Consolidated CFS 10 (signed PDF p. 10, printed p. 8). An inventory cash-flow adjustment, not a stock balance, purchase total or supplier payment.';
+  for(const [column,value,period] of [
+    ['C','(6,757,022,425,953)','9M 2026 cash flow'],
+    ['D','(2,425,971,868,222)','9M 2025 comparative cash flow (not an opening balance)'],
+  ]){
+    const cell=column+'41';
+    const model=openInlineViewer(html,new URL('?sheet=Cash%20Conversion&cell='+column+'18',entry));
+    await model.loaded('Cash Conversion · 4 / 7');
+    assert.equal(model.n('formula').textContent,"='Sources'!"+cell+'/1000000000');
+    assert.deepEqual(model.n('direct-saved-input').children.filter(x=>x?.tag==='a').map(x=>x.href),
+      ['./dmx-workbook.html?sheet=Sources&cell='+cell,'./dmx-workbook.html?sheet=Sources&cell=E65']);
+    const ui=openInlineViewer(html,new URL('?sheet=Sources&cell='+cell,entry));
+    await ui.loaded('Sources · 6 / 7');
+    expectCell(ui,{file:evidenceFile,sheet:'Sources',cell,value,path:'./dmx-workbook.html?sheet=Sources&cell='+cell});
+    const expected='Inventory cash effect (CFS 10) · Unit: VND · Period: '+period+' · '+note;
+    assert.equal(ui.n('print-context').textContent,expected,'Detached inventory flow preserves filing period at '+cell);
+    assert.equal(ui.n('cell-accessible-context').textContent,expected);
+    assert.equal(ui.n('saved-display').textContent,'Unit: VND · Period: '+period+' · '+note);
+    ui.clickCell(column+'40');
+    assert.equal(ui.n('print-context').textContent,'Receivables cash effect (CFS 09)','Adjacent raw scope remains unmodified');
+  }
+}
+
+async function verifyAlteredInventoryFlowBasisStaysInert(){
+  const stock=viewer.match(/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/)?.[1];
+  assert.ok(stock);
+  for(const [address,part,bad] of [
+    ['D41',1,'(2,400,000,000,000)'],['D41',2,'=0'],
+    ['F41',1,'BS-A'],['G65',1,'https://cdnv2-tmdt.dmx.vn/filing.pdf#page=11'],
+  ]){
+    const payload=JSON.parse(gunzipSync(Buffer.from(stock,'base64')));
+    const cell=payload.sheets.find(s=>s.name==='Sources').rows.find(r=>r[0]===Number(address.slice(1)))[1].find(c=>c[0]===address);
+    cell[part]=bad;
+    const altered=viewer.replace(stock,gzipSync(JSON.stringify(payload)).toString('base64'));
+    const ui=openInlineViewer(altered,new URL('?sheet=Sources&cell=D41',entry));
+    await ui.loaded('Sources · 6 / 7');
+    assert.equal(ui.n('print-context').textContent,'Inventory cash effect (CFS 10)','Do not backfill unverified filing period: '+address);
+    assert.doesNotMatch(ui.n('saved-display').textContent,/comparative cash flow|signed PDF p\. 10/);
+  }
+}
+
 async function verifyTradeStockBasis(html){
   const ui=openInlineViewer(html,new URL('?sheet=Cash%20Conversion&cell=D31',entry));
   await ui.loaded('Cash Conversion · 4 / 7');
@@ -1915,6 +1957,7 @@ await verifyJulyPlanProof(viewer);
 await verifyPrintEvidenceScope(viewer);
 await verifyFocusedCellContext(viewer);
 await verifyTradeStockBasis(viewer);
+await verifyInventoryFlowBasis(viewer);
 await verifyShareCountNotePage(viewer);
 await verifyFrozenJulyLocalFallback(viewer);
 await verifyLeaseCommitmentNotePage(viewer);
@@ -2050,6 +2093,7 @@ if(options['self-test']){
   await verifyAlteredShareRollForwardStaysInert();
   await verifyAlteredReviewCalculationsStayInert();
   await verifyAlteredTradeStockMetadataStaysInert();
+  await verifyAlteredInventoryFlowBasisStaysInert();
   await verifyAlteredIpoUnitsStayInert();
   await verifyAlteredIpoCrossBasisCautionsStayInert();
   await verifyAlteredJulyPlanProofStaysInert(viewer);

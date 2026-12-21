@@ -559,6 +559,19 @@ row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,l
      td.dataset.basis='CFS 36 dividends paid. Not evidence of how IPO proceeds were used.';
     }
    }
+   if(row[0]===41&&amountColumn&&rowLabel==='Inventory cash effect (CFS 10)'&&
+      native(41,'F41')==='CF-OP'&&native(41,'G41')==='Signed cash-flow effect'&&
+      native(7,'C7')==='Current'&&native(7,'D7')==='Comp / opening'&&
+      native(65,'B65')==='CF-OP'&&native(65,'C65')==='9M 2026'&&
+      native(65,'D65')==='DMX consolidated cash flow; codes 08–30, printed p. 8'&&native(65,'E65')==='Open source'&&
+      native(65,'G65')==='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf#page=10'){
+    const current=addr==='C41';
+    if(val===(current?'(6,757,022,425,953)':'(2,425,971,868,222)')){
+     td.dataset.period=td.dataset.printPeriod=current?'9M 2026 cash flow':'9M 2025 comparative cash flow (not an opening balance)';
+     td.dataset.printUnit='VND';
+     td.dataset.basis='Consolidated CFS 10 (signed PDF p. 10, printed p. 8). An inventory cash-flow adjustment, not a stock balance, purchase total or supplier payment.';
+    }
+   }
    if(addr==='D42'&&row[1].some(c=>c[0]==='F42'&&c[1]==='CF-OP')&&
       row[1].some(c=>c[0]==='B42'&&c[1]==='Payables cash effect (CFS 11)'))td.dataset.period='9M 2025 comparative cash flow';
    if((addr==='C49'||addr==='D49')&&row[1].some(c=>c[0]==='F49'&&c[1]==='BS-L')&&
