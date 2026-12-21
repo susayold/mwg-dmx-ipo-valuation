@@ -180,6 +180,39 @@ function setDirectSavedInput(formula,selectedAddress=''){
   addLink(name,address,name+'!'+address+' · '+label);
   trace.hidden=false;return;
  }
+ // The equity note uses independently filed capital and premium, not the CFS 31 input.
+ if(grid.dataset.book==='evidence'&&currentSheet==='IPO Bridge'&&selectedAddress==='C22'&&formula==='=SUM(C19:C20)'){
+  const row=(sheet,n)=>data.sheets.find(s=>s.name===sheet)?.rows.find(r=>r[0]===n)?.[1];
+  const field=(cells,address)=>cells?.find(c=>c[0]===address);
+  const value=(cells,address)=>field(cells,address)?.[1];
+  const components=[
+   [19,14,'Increase in share capital','Share capital added (Note 23.1)','1,664,385,000,000'],
+   [20,15,'Increase in share premium','Share premium added (Note 23.1)','11,497,490,296,000'],
+  ];
+  const register=row('Sources',67);
+  const filing='https://cdnv2-tmdt.dmx.vn/dmxvn/investorrelations/files/posts/2026/10/0/82/b2/82b2fe1d541c25fd1fa2e939988dc70f.pdf';
+  if(value(row('IPO Bridge',18),'B18')!=='30 September consolidated financial statements'||
+     value(row('IPO Bridge',22),'B22')!=='Equity uplift from issue'||value(register,'B67')!=='NOTES'||
+     value(register,'C67')!=='30 Sep 2026'||value(register,'D67')!=='DMX consolidated notes 3.6, 5, 22, 23.1 and 35'||
+     sourceRegisterLink('Sources','E67',value(register,'E67'),register)?.href!==filing||
+     !components.every(([model,raw,label,sourceLabel,signed])=>{
+      const bridge=row('IPO Bridge',model), source=row('Sources',raw), amount=field(source,'C'+raw);
+      return value(bridge,'B'+model)===label&&field(bridge,'C'+model)?.[2]==="='Sources'!C"+raw+'/1000000000'&&
+       amount?.[1]===signed&&!amount[2]&&value(source,'B'+raw)===sourceLabel&&value(source,'E'+raw)==='VND'&&
+       value(source,'F'+raw)==='NOTES'&&value(source,'G'+raw)===label;
+     }))return;
+  trace.append('Saved equity-note components (whole VND, no recalculation): ');
+  components.forEach(([,raw,label],i)=>{
+   if(i)trace.append(' · ');
+   addLink('Sources','C'+raw,'Sources!C'+raw+' · '+label);
+  });
+  const note=document.createElement('a');
+  note.href='https://staticfile.hsx.vn/Uploads/UploadDocuments/2508847/20261028%20-%20DMX%20-%20BCTC%20hop%20nhat%20Quy%203.2026%20V%20-%20Esign.pdf#page=37';
+  note.textContent='Signed consolidated Note 23.1 on HOSE (PDF p. 37, opens in a new tab)';
+  note.target='_blank';note.rel='noopener noreferrer';
+  trace.append(' · ',note,'. Separate from CFS code 31; not proof of cash settlement.');
+  trace.hidden=false;return;
+ }
  // Link the two published CFO lines to their independent CFS totals and arithmetic residuals.
  if(grid.dataset.book==='evidence'&&currentSheet==='Cash Conversion'&&['C24','D24'].includes(selectedAddress)){
   const col=selectedAddress[0], current=col==='C', period=current?'9M 2026':'9M 2025';
