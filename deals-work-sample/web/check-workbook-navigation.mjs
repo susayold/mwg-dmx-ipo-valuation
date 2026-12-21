@@ -608,6 +608,23 @@ async function verifyAmbiguousCitations(html){
     '?book=treasury&book=treasury&sheet=Treasury%20Stress&cell=C34',
   ])await blocked(new URL(query,entry),null);
   await blocked(new URL('?sheet=Cash%20and%20Debt&cell=C9&cell=C10',entry),'evidence');
+  const foreignWorksheet=/The requested worksheet is not in this saved workbook/;
+  for(const [book,sheet,address] of [['treasury','Sources','C21'],['evidence','Filed Inputs','C9'],
+    ['treasury','IPO Bridge','C21'],['evidence','Treasury Stress','C29']]){
+    for(const cell of [address,'']){
+      const query=new URLSearchParams({book,sheet});
+      if(cell)query.set('cell',cell);
+      query.append('tag','p');query.append('tag','q');
+      const url=new URL('?'+query+'#source',entry);
+      const view=await blocked(url,book,undefined,foreignWorksheet);
+      assert.equal(view.n('formula').textContent,'Open an unambiguous link to inspect a saved cell.');
+      const retry=new URL(view.n('citation-retry').attrs.href,url);
+      const restored=openInlineViewer(html,retry);
+      await restored.loaded(book==='treasury'?'Treasury Stress · 1 / 2':'Review · 1 / 7');
+      assert.equal(restored.n('citation-issue').hidden,true,'Recovery must be an explicit, same-workbook action');
+      noSelection(restored);
+    }
+  }
   const missingWorksheet=/This cell citation needs a worksheet/;
   for(const [scope,book] of [['','evidence'],['book=evidence&','evidence'],['book=treasury&','treasury']]){
     for(const blank of ['','sheet=&','sheet=%20&']){
@@ -1502,9 +1519,6 @@ async function verify(html){
   pending.resolveClipboard();
   await oldCopy;
   noSelection(pending);
-  const mismatched=openInlineViewer(html,new URL('?book=treasury&sheet=IPO%20Bridge&cell=C21',entry));
-  await mismatched.loaded('Treasury Stress · 1 / 2');
-  noSelection(mismatched);
   await verifyCitationHistory(html);
   await verifySelectedCellFocus(html);
   await verifyFormulaCopy(html);
@@ -1627,6 +1641,10 @@ const probes=[
   ['unknown explicit workbook silently falls back',
     "if(scope!==undefined&&scope!=='evidence'&&scope!=='treasury'){",
     "if(false&&scope!==undefined&&scope!=='evidence'&&scope!=='treasury'){",/Ambiguous citation must show the specific warning/],
+  ['foreign worksheet silently falls back to another saved grid',
+    "if(initial<0&&(isTreasury?evidenceSheets:treasurySheets).has(requested)){",
+    "if(false&&initial<0&&(isTreasury?evidenceSheets:treasurySheets).has(requested)){",
+    /Ambiguous citation must show the specific warning/],
   ['cell without a worksheet takes the same address on the first tab',
     "if(view.has('cell')&&!sheet?.trim()){",
     "if(false&&view.has('cell')&&!sheet?.trim()){",/Ambiguous citation must show the specific warning/],
@@ -1665,4 +1683,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: Find viewport containment, frozen July full-checkout fallback, exact focused-cell evidence context, exact selected-cell print scope, signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Notes 23.2 and 35 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (38 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
+  +(options['self-test']?' (39 regression probes, 9 rejected source URLs, 4 rejected frozen July metadata cases, 5 rejected Treasury literals, 4 rejected share metadata entries, 7 rejected lease metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));

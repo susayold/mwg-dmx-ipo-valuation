@@ -44,6 +44,8 @@ const byId=id=>document.getElementById(id), tabs=byId('tabs'), panel=byId('works
 const EVIDENCE_FILE='DMX_Post_IPO_Workpaper.xlsx';
 const TREASURY_FILE='DMX_Treasury_Stress.xlsx';
 const EVIDENCE_TITLE='DMX | Post-IPO workpaper · Draft Excel viewer';
+const evidenceSheets=new Set(['Review','IPO Bridge','Cash and Debt','Cash Conversion','Peer Screen','Sources','Checks']);
+const treasurySheets=new Set(['Treasury Stress','Filed Inputs']);
 const TREASURY_TITLE='DMX | Treasury scenario workbook · Read-only Excel viewer';
 let data,cells=[],matches=[],idx=-1,sel,revision=0,citedRevision=0,currentSheet='',openedSheet='',openedAddress='';
 const books=new Map();
@@ -393,9 +395,13 @@ async function showBook(mode,requested,address,issue=''){
    }
  }catch{if(seq===revision){byId('active').textContent='Workbook preview unavailable';byId('formula').textContent='Download the selected XLSX or open this page in a current browser.';}return;}
  if(seq!==revision)return;
+ const initial=requested===null?0:selected.sheets.findIndex(sheet=>sheet.name===requested);
+ // Do not render another worksheet for a citation with a known workbook/sheet conflict.
+ if(initial<0&&(isTreasury?evidenceSheets:treasurySheets).has(requested)){
+  return showBook(mode,null,'','The requested worksheet is not in this saved workbook. No saved cell was selected.');
+ }
  data=selected;
  data.sheets.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.id='worksheet-tab-'+(i+1);b.setAttribute('aria-controls',panel.id);b.textContent=s.name;b.onclick=()=>tab(i);tabs.append(b);});
- const initial=requested===null?0:data.sheets.findIndex(sheet=>sheet.name===requested);
  tab(initial<0?0:initial);
  if(initial>=0&&/^[A-Z]{1,3}[1-9][0-9]{0,6}$/.test(address))choose(cells.find(td=>td.dataset.addr===address),false,true);
  openedSheet=currentSheet;openedAddress=sel?.dataset.addr??'';
