@@ -66,6 +66,8 @@ Source: [DMX interim consolidated cash flow, lines 08–20](https://cdnv2-tmdt.d
 3. **Sources and Checks:** green numbers link to source inputs; dark formulas calculate results. Amber flags show items still needing review. Follow source IDs to the filing and page.
 4. **Controlled edit:** in a copy, change the offer price in **Sources!C8** from 80,000 to 81,000. Calculated gross proceeds change and the gross tie fails; the September cash line does not change. Reopen the original for the public-source record.
 
+Use the filing workpaper as evidence for the signed period, not as a template for a new period. Arithmetic checks do not verify that all source figures are present. In an edited copy, formulas can read a blank source cell as zero.
+
 ## 03 Evidence before repricing
 
 - **Settlement:** map escrow and bank value dates, the general ledger and lender confirmations. Do not infer that differences across reporting bases are fees; do not count the IPO or repayment twice.
