@@ -1,0 +1,62 @@
+{
+  "excel": "Desktop",
+  "checks": {
+    "Offer!B9": 1267.722,
+    "Offer!B11": 13315.08,
+    "Reverse!B11": 0,
+    "Forecast!B35": 0,
+    "Forecast!B38": 0,
+    "Forecast!C35": 0,
+    "Forecast!C38": 0,
+    "Forecast!D35": 0,
+    "Forecast!D38": 0,
+    "Forecast!E35": 0,
+    "Forecast!E38": 0,
+    "Forecast!F35": 0,
+    "Forecast!F38": 0,
+    "Forecast!G35": 0,
+    "Forecast!G38": 0
+  },
+  "perturbations": [
+    {
+      "input": "Inputs!C5",
+      "original": 0.062,
+      "shock": 0.1,
+      "output": "Value!B15",
+      "before": 89195.82997815525,
+      "after": 91470.96979289512
+    },
+    {
+      "input": "Capital!B7",
+      "original": 0.085,
+      "shock": 0.105,
+      "output": "Value!B15",
+      "before": 89195.82997815525,
+      "after": 76699.82984978992
+    },
+    {
+      "input": "Capital!B13",
+      "original": 0.85,
+      "shock": 0.5,
+      "output": "Value!B15",
+      "before": 89195.82997815525,
+      "after": 83559.74757516538
+    },
+    {
+      "input": "Pulse!B18",
+      "original": 11800.0,
+      "shock": 13500,
+      "output": "Forecast!G5",
+      "before": 178002.43905891283,
+      "after": 180173.88506436883
+    },
+    {
+      "input": "Parent!F5",
+      "original": 0.86,
+      "shock": 0.8,
+      "output": "Parent!G12",
+      "before": 109305.70217521541,
+      "after": 103538.85086066551
+    }
+  ]
+}

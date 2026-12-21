@@ -1,0 +1,87 @@
+table History
+
+	measure 'Reported sales' = MAXX(TOPN(1,'History','History'[Year],DESC),'History'[C01])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Gross profit' = MAXX(TOPN(1,'History','History'[Year],DESC),'History'[C02])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Parent earnings' = MAXX(TOPN(1,'History','History'[Year],DESC),'History'[C03])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Operating flow' = MAXX(TOPN(1,'History','History'[Year],DESC),'History'[C04])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Cash balance' = MAXX(TOPN(1,'History','History'[Year],DESC),'History'[C05])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Stock' = MAXX(TOPN(1,'History','History'[Year],DESC),'History'[C06])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Gross debt' = MAXX(TOPN(1,'History','History'[Year],DESC),'History'[C07])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Assets' = MAXX(TOPN(1,'History','History'[Year],DESC),'History'[C08])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Equity' = MAXX(TOPN(1,'History','History'[Year],DESC),'History'[C09])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	column Year
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Year
+
+	column C01
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C01
+
+	column C02
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C02
+
+	column C03
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C03
+
+	column C04
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C04
+
+	column C05
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C05
+
+	column C06
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C06
+
+	column C07
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C07
+
+	column C08
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C08
+
+	column C09
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C09
+
+	partition History = m
+		mode: import
+		source =
+				#table(type table [Year = text, C01 = number, C02 = number, C03 = number, C04 = number, C05 = number, C06 = number, C07 = number, C08 = number, C09 = number], {
+					{"FY2023", 86822.142993475004914, 14418.545655124000405, 1345.501205809000112, 2357.297032409000167, 4139.929685549000169, 18238.043618562998745, 20306.116409681999357, 46427.544502056000056, 18553.585281532999943},
+					{"FY2024", 93356.607723984998302, 17089.408212684000318, 3716.57097316699992, 6243.078429248999782, 3780.128276726999957, 18445.615872294998553, 19930.172643524998421, 49472.143167469002947, 19516.417224398999679},
+					{"FY2025", 109479.18845284600684, 19486.710928578999301, 5801.785231728000326, 5016.731367884999599, 3578.154917657000169, 22759.101620224999351, 23429.114317650000885, 56916.237866410003335, 17800.571610506998695}
+				})

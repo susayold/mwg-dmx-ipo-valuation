@@ -1,0 +1,98 @@
+table Plan
+
+	measure 'Revenue' = MAXX(TOPN(1,'Plan','Plan'[Year],DESC),'Plan'[C01])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Core EBITDA' = MAXX(TOPN(1,'Plan','Plan'[Year],DESC),'Plan'[C02])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Core EBIT' = MAXX(TOPN(1,'Plan','Plan'[Year],DESC),'Plan'[C03])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Profit' = MAXX(TOPN(1,'Plan','Plan'[Year],DESC),'Plan'[C04])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'CFO' = MAXX(TOPN(1,'Plan','Plan'[Year],DESC),'Plan'[C05])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'FCFF' = MAXX(TOPN(1,'Plan','Plan'[Year],DESC),'Plan'[C06])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Core margin' = MAXX(TOPN(1,'Plan','Plan'[Year],DESC),'Plan'[C07])
+		formatString: 0.0%;(0.0%);0.0%
+
+	measure 'Cash' = MAXX(TOPN(1,'Plan','Plan'[Year],DESC),'Plan'[C08])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Debt' = MAXX(TOPN(1,'Plan','Plan'[Year],DESC),'Plan'[C09])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Operating capital' = MAXX(TOPN(1,'Plan','Plan'[Year],DESC),'Plan'[C10])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	column Year
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Year
+
+	column C01
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C01
+
+	column C02
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C02
+
+	column C03
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C03
+
+	column C04
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C04
+
+	column C05
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C05
+
+	column C06
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C06
+
+	column C07
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C07
+
+	column C08
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C08
+
+	column C09
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C09
+
+	column C10
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C10
+
+	partition Plan = m
+		mode: import
+		source =
+				#table(type table [Year = text, C01 = number, C02 = number, C03 = number, C04 = number, C05 = number, C06 = number, C07 = number, C08 = number, C09 = number, C10 = number], {
+					{"FY2026E", 135585, 14100.839999999994689, 13764.650883469994369, 10383.197032302785374, 9570.250923022907955, 9520.849597496118804, 0.101520454943172, 15991.66091937393503, 17429.114317650000885, 20471.477671232878492},
+					{"FY2027E", 144502.950000000011642, 14450.295000000003711, 14001.055703577903842, 10913.120888389112224, 10273.20591905778565, 9785.61484353099695, 0.096891141001467, 20969.959777495532762, 16729.114317650000885, 21560.631936986304936},
+					{"FY2028E", 153509.689849999995204, 14583.420535749995906, 14025.355408252022244, 10972.320652128408256, 10777.017429813784474, 10198.932655036995129, 0.09136462605036, 26380.616529814375099, 16029.114317650000885, 22314.00028679890238},
+					{"FY2029E", 162211.929342500021448, 14761.285570167496189, 14121.829288122522485, 11089.259756024806848, 10759.749261160255628, 10106.293288920967825, 0.087057896083001, 31897.46522965344775, 15529.114317650000885, 23282.967063708427304},
+					{"FY2030E", 170296.260633570025675, 14986.07093575415638, 14286.606150576797518, 11249.481245988228693, 11102.099375841205983, 10383.421747146567213, 0.083892659166002, 37663.764866230922053, 15029.114317650000885, 24129.813719032808876},
+					{"FY2031E", 178002.43905891283066, 15308.209759066507104, 14539.089192592477048, 11479.867679600773045, 11117.085956198885469, 10335.277435377531219, 0.081679157147844, 43329.684939274971839, 14529.114317650000885, 25261.716008908726508}
+				})

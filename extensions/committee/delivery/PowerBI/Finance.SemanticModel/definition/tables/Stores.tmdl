@@ -1,0 +1,89 @@
+table Stores
+
+	measure 'Openings' = SUM('Stores'[C01])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Mature sales' = AVERAGE('Stores'[C02])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Ramp' = AVERAGE('Stores'[C03])
+		formatString: 0.0%;(0.0%);0.0%
+
+	measure 'Investment per site' = AVERAGE('Stores'[C04])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Contribution rate' = AVERAGE('Stores'[C05])
+		formatString: 0.0%;(0.0%);0.0%
+
+	measure 'Initial sales' = SUM('Stores'[C06])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Initial capex' = SUM('Stores'[C07])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Mature contribution' = AVERAGE('Stores'[C08])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Payback' = AVERAGE('Stores'[C09])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	column Vintage
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Vintage
+
+	column C01
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C01
+
+	column C02
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C02
+
+	column C03
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C03
+
+	column C04
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C04
+
+	column C05
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C05
+
+	column C06
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C06
+
+	column C07
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C07
+
+	column C08
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C08
+
+	column C09
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C09
+
+	partition Stores = m
+		mode: import
+		source =
+				#table(type table [Vintage = text, C01 = number, C02 = number, C03 = number, C04 = number, C05 = number, C06 = number, C07 = number, C08 = number, C09 = number], {
+					{"01  FY27", 24, 41, 0.52, 2.2, 0.078, 511.680000000000007, 52.800000000000004, 3.198, 1.167929956222639},
+					{"02  FY28", 26, 43, 0.55, 2.25, 0.079, 614.900000000000091, 58.5, 3.397, 1.112349131586694},
+					{"03  FY29", 22, 45, 0.56, 2.3, 0.08, 554.400000000000091, 50.599999999999994, 3.6, 1.078888888888889},
+					{"04  FY30", 20, 47, 0.57, 2.35, 0.08, 535.799999999999955, 47, 3.76, 1.055},
+					{"05  FY31", 18, 49, 0.58, 2.4, 0.08, 511.559999999999945, 43.199999999999996, 3.92, 1.032244897959184}
+				})

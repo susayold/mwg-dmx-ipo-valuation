@@ -1,5 +1,7 @@
 # MWG–DMX IPO Valuation Lab
 
+**[DMX | Post-offer operating model and committee review](extensions/committee/README.md)** · [Excel + Power BI](extensions/committee/DMX-review.zip)
+
 [![CI](https://github.com/susayold/mwg-dmx-ipo-valuation/actions/workflows/ci.yml/badge.svg)](https://github.com/susayold/mwg-dmx-ipo-valuation/actions/workflows/ci.yml)
 [![GitHub Pages](https://img.shields.io/badge/Live%20portfolio-GitHub%20Pages-DDFC3B?style=flat&labelColor=0B1714)](https://susayold.github.io/mwg-dmx-ipo-valuation/)
 [![License: MIT](https://img.shields.io/badge/Code-MIT-FF5B40.svg)](LICENSE)

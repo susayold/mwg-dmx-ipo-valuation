@@ -1,0 +1,63 @@
+table CrossCheck
+
+	measure 'Industry EV multiple' = MAXX(TOPN(1,'CrossCheck','CrossCheck'[Sector],ASC),'CrossCheck'[C01])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Adjusted multiple' = MAXX(TOPN(1,'CrossCheck','CrossCheck'[Sector],ASC),'CrossCheck'[C02])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Sector EV' = MAXX(TOPN(1,'CrossCheck','CrossCheck'[Sector],ASC),'CrossCheck'[C03])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Sector equity' = MAXX(TOPN(1,'CrossCheck','CrossCheck'[Sector],ASC),'CrossCheck'[C04])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Implied VND' = MAXX(TOPN(1,'CrossCheck','CrossCheck'[Sector],ASC),'CrossCheck'[C05])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Discount' = MAXX(TOPN(1,'CrossCheck','CrossCheck'[Sector],ASC),'CrossCheck'[C06])
+		formatString: 0.0%;(0.0%);0.0%
+
+	column Sector
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Sector
+
+	column C01
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C01
+
+	column C02
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C02
+
+	column C03
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C03
+
+	column C04
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C04
+
+	column C05
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C05
+
+	column C06
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C06
+
+	partition CrossCheck = m
+		mode: import
+		source =
+				#table(type table [Sector = text, C01 = number, C02 = number, C03 = number, C04 = number, C05 = number, C06 = number], {
+					{"01  Distributors", 13.710000000000001, 10.282500000000001, 144991.887299999943934, 158277.700988167984178, 124852.058249496316421, 0.25},
+					{"02  General", 17.379999999999999, 13.035, 183804.449399999924935, 197090.263088167965179, 155468.046691757306689, 0.25},
+					{"03  Special lines", 11.470000000000001, 8.602500000000001, 121302.476099999970756, 134588.289788168011, 106165.460399179006345, 0.25}
+				})

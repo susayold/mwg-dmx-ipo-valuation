@@ -1,0 +1,65 @@
+table Grid
+
+	measure 'WACC' = MAXX(TOPN(1,'Grid','Grid'[Band],ASC),'Grid'[C01])
+		formatString: 0.0%;(0.0%);0.0%
+
+	measure 'Low growth' = MAXX(TOPN(1,'Grid','Grid'[Band],ASC),'Grid'[C02])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Lower' = MAXX(TOPN(1,'Grid','Grid'[Band],ASC),'Grid'[C03])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Central' = MAXX(TOPN(1,'Grid','Grid'[Band],ASC),'Grid'[C04])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Higher' = MAXX(TOPN(1,'Grid','Grid'[Band],ASC),'Grid'[C05])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'High growth' = MAXX(TOPN(1,'Grid','Grid'[Band],ASC),'Grid'[C06])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	column Band
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Band
+
+	column C01
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C01
+
+	column C02
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C02
+
+	column C03
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C03
+
+	column C04
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C04
+
+	column C05
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C05
+
+	column C06
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C06
+
+	partition Grid = m
+		mode: import
+		source =
+				#table(type table [Band = text, C01 = number, C02 = number, C03 = number, C04 = number, C05 = number, C06 = number], {
+					{"01  Band 1", 0.10352, 101361.489887738993275, 105553.057781902156421, 110314.751885826379294, 115771.380914433015278, 122087.0510369639087},
+					{"02  Band 2", 0.11352, 91704.427302275769762, 94907.229557234299136, 98493.509093677377678, 102536.523160996992374, 107129.457531270891195},
+					{"03  Band 3", 0.12352, 83910.816254583740374, 86419.212942710029893, 89195.829978155263234, 92286.118165367879556, 95746.412122122259461},
+					{"04  Band 4", 0.13352, 77488.305196282759425, 79492.635070625008666, 81690.582591252255952, 84111.626693347963737, 86791.550618165594642},
+					{"05  Band 5", 0.14352, 72103.977256353420671, 73732.388646697305376, 75504.247129213850712, 77439.380444251262816, 79561.447039334787405}
+				})

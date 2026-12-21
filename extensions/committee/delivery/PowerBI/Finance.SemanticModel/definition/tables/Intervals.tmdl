@@ -1,0 +1,56 @@
+table Intervals
+
+	measure 'Low' = MAXX(TOPN(1,'Intervals','Intervals'[Method],ASC),'Intervals'[C01])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Mid' = MAXX(TOPN(1,'Intervals','Intervals'[Method],ASC),'Intervals'[C02])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'High' = MAXX(TOPN(1,'Intervals','Intervals'[Method],ASC),'Intervals'[C03])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Width' = MAXX(TOPN(1,'Intervals','Intervals'[Method],ASC),'Intervals'[C04])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	measure 'Offer reference' = MAXX(TOPN(1,'Intervals','Intervals'[Method],ASC),'Intervals'[C05])
+		formatString: #,##0.0;(#,##0.0);0.0
+
+	column Method
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Method
+
+	column C01
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C01
+
+	column C02
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C02
+
+	column C03
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C03
+
+	column C04
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C04
+
+	column C05
+		dataType: double
+		summarizeBy: none
+		sourceColumn: C05
+
+	partition Intervals = m
+		mode: import
+		source =
+				#table(type table [Method = text, C01 = number, C02 = number, C03 = number, C04 = number, C05 = number], {
+					{"01  Discount rate", 75504.247129213850712, 89195.829978155263234, 110314.751885826379294, 34810.504756612528581, 80000},
+					{"02  Terminal growth", 83910.816254583740374, 89195.829978155263234, 95746.412122122259461, 11835.595867538519087, 80000},
+					{"03  US reference", 106165.460399179006345, 124852.058249496316421, 155468.046691757306689, 49302.586292578300345, 80000},
+					{"04  Monte Carlo", 71692.133293359962408, 87602.393265319173224, 106591.275179778589518, 34899.141886418627109, 80000}
+				})
