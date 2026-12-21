@@ -194,6 +194,10 @@ function setDirectSavedInput(formula,selectedAddress=''){
 }
 // Navigation only: these three saved treasury literals cite the separate filing workpaper.
 const treasuryFilingCells=new Map([['F8','C19'],['F9','C21'],['F10','C26']]);
+const ipoOperandUnits=new Map([
+ ['C9',{label:'Actual shares allocated',input:'C9',sourceUnit:'shares',unit:'shares'}],
+ ['C10',{label:'IPO offer price (VND/share)',input:'C8',sourceUnit:'VND per share',unit:'VND/share'}],
+]);
 function tab(i){const sheet=data.sheets[i];currentSheet=sheet.name;
  byId('evidence-units').textContent=grid.dataset.book==='evidence'&&currentSheet==='Sources'
   ?'Source amounts use original units in column E. Comparison amounts follow the basis noted on each row.'
@@ -212,6 +216,16 @@ if(row[2])tr.style.height=row[2]+'px';
   ?row[1].find(cell=>cell[0]==='E'+row[0])?.[1]:'';
 row[1].forEach(cell=>{const td=tr.insertCell();const [addr,val,f,sty,wide,tall,link]=cell;td.dataset.addr=addr;td.dataset.val=val;td.dataset.formula=f;td.textContent=val;td.tabIndex=0;
   if(sourceUnit&&val&&(addr==='C'+row[0]||addr==='D'+row[0]))td.dataset.unit=sourceUnit;
+   // Label only the two native non-billion IPO operands, not adjacent gross proceeds.
+   if(grid.dataset.book==='evidence'&&sheet.name==='IPO Bridge'&&val){
+    const spec=ipoOperandUnits.get(addr);
+    if(spec&&f==="='Sources'!"+spec.input&&row[1].some(c=>c[0]==='B'+row[0]&&c[1]===spec.label)){
+     const number=Number(spec.input.slice(1));
+     const source=data.sheets.find(s=>s.name==='Sources')?.rows.find(r=>r[0]===number)?.[1];
+     const input=source?.find(c=>c[0]===spec.input);
+     if(input?.[1]===val&&!input[2]&&source.some(c=>c[0]==='E'+number&&c[1]===spec.sourceUnit))td.dataset.unit=spec.unit;
+    }
+   }
   // These two alternate-period handoffs use distinct signed scopes within the same filing.
   if(sourceUnit==='VND'&&val&&!f){
    if(addr==='D42'&&row[1].some(c=>c[0]==='F42'&&c[1]==='CF-OP')&&

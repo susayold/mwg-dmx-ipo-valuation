@@ -683,6 +683,30 @@ async function verifySourceMeasureUnits(html){
   assert.equal(sources.n('saved-display').hidden,true,'Filing source unit must not leak into the companion book');
 }
 
+async function verifyIpoOperandUnits(html){
+  const origin=new URL('?sheet=IPO%20Bridge&cell=C9',entry);
+  const ui=openInlineViewer(html,origin);
+  await ui.loaded('IPO Bridge · 2 / 7');
+  const path=cell=>'./dmx-workbook.html?sheet=IPO%20Bridge&cell='+cell;
+  for(const [cell,value,input,unit] of [['C9','166,438,500','C9','shares'],['C10','80,000','C8','VND/share']]){
+    ui.clickCell(cell);
+    expectCell(ui,{file:evidenceFile,sheet:'IPO Bridge',cell,value,formula:"='Sources'!"+input,path:path(cell)});
+    assert.equal(ui.n('saved-display').textContent,'Saved display: '+value+' · Unit: '+unit,
+      'IPO Bridge non-billion operand must show its exact native unit');
+    assert.ok(ui.n('direct-saved-input').children.some(a=>a?.href==='./dmx-workbook.html?sheet=Sources&cell='+input));
+    const find=ui.n('find');
+    find.value=value;find.events.input();
+    assert.equal(ui.n('matches').textContent,'1 match','Grouped search remains unchanged for non-VND operands');
+    ui.n('next').click();
+    assert.equal(ui.n('address').textContent,cell);
+    find.value=value.replaceAll(',','');find.events.input();
+    assert.equal(ui.n('matches').textContent,'0 matches','Do not apply whole-VND search rules to quantity or per-share price');
+  }
+  ui.clickCell('C11');
+  expectCell(ui,{file:evidenceFile,sheet:'IPO Bridge',cell:'C11',value:'13,315.080',formula:'=C9*C10/1000000000',path:path('C11')});
+  assert.equal(ui.n('saved-display').textContent,'Saved display: 13,315.080','Do not relabel gross proceeds as a price or quantity');
+}
+
 async function verifyReturnFromWorksheet(html){
   assert.match(html,/<p id="grid-keyboard" class="grid-keyboard" hidden>Arrow keys select adjacent cells\. Press Esc in the worksheet to return to its tab\.<\/p>/,
     'Grid keyboard return needs a visible instruction');
@@ -881,6 +905,24 @@ async function verifyShareRollForwardProof(html){
   assert.deepEqual(trace.children,[]);
 }
 
+async function verifyAlteredIpoUnitsStayInert(){
+  const pattern=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
+  const stock=viewer.match(pattern)?.[1];
+  assert.ok(stock);
+  for(const [sheet,row,address,part,bad,selection,value] of [
+    ['IPO Bridge',9,'C9',2,"='Sources'!C8",'C9','166,438,500'],
+    ['IPO Bridge',10,'B10',1,'Gross issue amount','C10','80,000'],
+    ['Sources',8,'E8',1,'VND','C10','80,000'],
+    ['Sources',9,'C9',1,'166,438,501','C9','166,438,500'],
+  ]){
+    const snapshot=JSON.parse(gunzipSync(Buffer.from(stock,'base64')));
+    snapshot.sheets.find(s=>s.name===sheet).rows.find(r=>r[0]===row)[1].find(c=>c[0]===address)[part]=bad;
+    const draft=viewer.replace(stock,gzipSync(JSON.stringify(snapshot)).toString('base64'));
+    const ui=openInlineViewer(draft,new URL('?sheet=IPO%20Bridge&cell='+selection,entry));
+    await ui.loaded('IPO Bridge · 2 / 7');
+    assert.equal(ui.n('saved-display').textContent,'Saved display: '+value,'Do not infer a unit from changed '+sheet+'!'+address);
+  }
+}
 async function verifyAlteredShareRollForwardStaysInert(){
   const pattern=/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/;
   const packet=viewer.match(pattern)?.[1];
@@ -1259,6 +1301,7 @@ async function verify(html){
   await verifyDepartureToLocalCompanion(html);
   await verifyAmbiguousCitations(html);
   await verifySourceMeasureUnits(html);
+  await verifyIpoOperandUnits(html);
   await verifyReturnFromWorksheet(html);
   await verifyDepartureThroughSavedInput(html);
   await verifyColdProofFocus(html);
@@ -1377,6 +1420,7 @@ const probes=[
     "if(false&&next?.tabIndex>=0){e.preventDefault();choose(next,true,true);}",/Arrow selects an adjacent saved cell/],
   ['lost pinned accounting zero note',"cashTieZero?'Saved numeric value: 0':'","false?'Saved numeric value: 0':'",/Only the pinned cash-tie zero/],
   ['ungrouped signed amount is not searchable',"(wholeVnd&&exactWholeVnd(c,wholeVnd))","false",/Ungrouped whole-VND search/],
+  ['IPO proof omits non-billion units',"td.dataset.unit=spec.unit;","td.dataset.unit='';",/IPO Bridge non-billion operand/],
   ['lost alternate source period',"td?.dataset.period?'Period: '","false?'Period: '",/Only the two verified alternate source periods/],
   ['wrong primary XLSX','href="../'+treasuryFile+'" download>Download editable treasury XLSX',
     'href="../'+evidenceFile+'" download>Download editable treasury XLSX',/Treasury primary download target/],
@@ -1386,6 +1430,7 @@ if(options['self-test']){
   await verifyOutOfScopeTreasuryLiteralsStayInert();
   await verifyAlteredShareMetadataStaysInert();
   await verifyAlteredShareRollForwardStaysInert();
+  await verifyAlteredIpoUnitsStayInert();
   await verifyNativeTreasuryUnitVariants();
   for(const [label,before,after,error] of probes){
     const mutant=viewer.replace(before,after);
@@ -1394,4 +1439,4 @@ if(options['self-test']){
   }
 }
 console.log('PASS: signed evidence-to-action paths, document entry links, offline filing briefing and three Treasury filing cross-links and exact Note 23.2 links, native Treasury proof units, both exact XLSX downloads and archive fallback, switching/reopen/history of last reviewed sheet/clipboard, keyboard cell movement, source and cold return focus, exact formula copy, ambiguous and unsupported citation gating, 22 filing source links and saved scenario isolation'
-  +(options['self-test']?' (34 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations and 9 Treasury unit variants).':'.'));
+  +(options['self-test']?' (35 regression probes, 9 rejected source URLs, 5 rejected Treasury literals, 4 rejected share metadata entries, 5 rejected roll-forward mutations, 4 rejected IPO unit mutations and 9 Treasury unit variants).':'.'));
