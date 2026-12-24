@@ -1,5 +1,7 @@
 # DMX | Post-offer operating model and committee review
 
+[**Conditional EraBlue dilution and Q3 carrying bridge**](erablue-2026-12/README.md): 45% vs a hypothetical 40.5%, 11.11% investee earnings break-even and zero DMX subscription cash. The December financing proposal is separate; no change to the July valuation.
+
 ## Reviewed edition · 24 Dec 2026
 
 Continuing value accounts for 63.72% of EV. At a marginal return equal to WACC, modeled value falls from VND 89,196 to 81,776 per share.
