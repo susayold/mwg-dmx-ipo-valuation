@@ -6,6 +6,11 @@ import sys
 from pathlib import Path
 
 EXPECTED = ("VCB_TAN_BINH", "MIZUHO_HANOI", "HSBC_VN", "BIDV_HCMC", "CITI_HANOI", "SMBC", "ISSUE_FEES")
+# Independent transcription from the issuer's actual disbursement column, rows 1–6 and II.
+SOURCE_ACTUAL_BY_ID = dict(zip(EXPECTED, (
+    3_999_000_000_000, 1_839_150_000_000, 2_341_567_060_000, 1_484_930_000_000,
+    1_248_000_000_000, 2_294_000_000_000, 108_432_940_000,
+)))
 FIELDS = ("plan_vnd", "amended_vnd", "actual_vnd")
 GROSS = 166_438_500 * 80_000
 SOURCE_BANK = (13_215_080_000_000, 13_206_647_060_000, 13_206_647_060_000)
@@ -26,6 +31,8 @@ def bridge(rows):
         if not all(str(r[k]).isascii() and str(r[k]).isdigit() for k in FIELDS):
             raise ValueError("use a non-negative integer amount in VND")
         v = [int(r[k]) for k in FIELDS]
+        if v[2] != SOURCE_ACTUAL_BY_ID[r["id"]]:
+            raise ValueError("counterparty does not match filed actual: "+r["id"])
         if v[1] != v[2]:
             raise ValueError("actual does not match revised allocation: "+r["id"])
         changes[r["id"]] = v[1] - v[0]
@@ -53,6 +60,9 @@ def test(rows):
              "wrong_scope": [dict(rows[0],scope="fees")]+rows[1:],
              "wrong_unit": [dict(r, **{k:str(int(r[k])//1000) for k in FIELDS}) for r in rows],
              "offsetting_swaps": [dict(r, actual_vnd=str(int(r["actual_vnd"])+(1 if r["id"]=="HSBC_VN" else -1 if r["id"]=="SMBC" else 0))) for r in rows]}
+    tests["balanced_error_in_all_three_states"] = [
+        dict(r, **{k:str(int(r[k]) + (1 if r["id"]=="VCB_TAN_BINH" else -1 if r["id"]=="MIZUHO_HANOI" else 0)) for k in FIELDS})
+        for r in rows]
     for name, candidate in tests.items():
         try:
             bridge(candidate)
