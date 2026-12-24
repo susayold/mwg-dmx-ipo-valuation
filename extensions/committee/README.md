@@ -1,5 +1,15 @@
 # DMX | Post-offer operating model and committee review
 
+## Reviewed edition · 24 Dec 2026
+
+Continuing value accounts for 63.72% of EV. At a marginal return equal to WACC, modeled value falls from VND 89,196 to 81,776 per share.
+
+**Try it** · Terminal B9 → B12:B14 → Sensitivity
+
+[Updated workbook and Power BI](DMX-review.zip) · [Desktop checks](delivery/verified-desktop.csv) · [Excel tests](delivery/DMX.review.csv)
+
+Check InputAudit before using the results. A failed sync leaves the prior snapshot visible. The original test inputs and desktop.csv remain for comparison.
+
 [Download Excel and Power BI together](DMX-review.zip) · [Review PDF](delivery/DMX.pdf) · [Excel](delivery/DMX.xlsx) · [PBIP](delivery/PowerBI/Finance.pbip)
 
 ![Executive review](delivery/DMX.png)

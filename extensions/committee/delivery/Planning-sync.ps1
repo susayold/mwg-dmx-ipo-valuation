@@ -1,4 +1,4 @@
-# Windows PowerShell 5.1, Windows desktop Excel and Power BI Desktop.
+﻿# Windows PowerShell 5.1, Windows desktop Excel and Power BI Desktop.
 # Only bind to the process launched with this exact local project path.
 param([switch]$AttachOnly)
 $ErrorActionPreference='Stop'
@@ -41,6 +41,7 @@ function Read-SavedPlan([string]$file){
   $wb=$app.Workbooks.Open($file,0,$true)
   $app.Calculation=-4135
   $app.CalculateFullRebuild()
+  if($wb.Sheets.Item('InputAudit').Range('E3').Value2 -ne 'OK'){throw 'InputAudit HOLD. Correct the highlighted input ranges. The previous BI snapshot remains visible.'}
   $rows=@{}
   foreach($cfg in $map.PSObject.Properties){
    $tab=$cfg.Name
@@ -81,9 +82,13 @@ function Update-Report($snapshot){
    $m=$part.Source.Expression
    $pos=$m.IndexOf('], {')
    if(!$m.TrimStart().StartsWith('#table(type table [') -or $pos -lt 0 -or $table.Partitions.Count -ne 1){throw "Unexpected partition in $name"}
-   $part.Source.Expression=$m.Substring(0,$pos+4)+[Environment]::NewLine+($snapshot.Rows[$name] -join (','+[Environment]::NewLine))+[Environment]::NewLine+'})'
+   $next=$m.Substring(0,$pos+4)+[Environment]::NewLine+($snapshot.Rows[$name] -join (','+[Environment]::NewLine))+[Environment]::NewLine+'})'
+   if(($m -replace '\s','') -cne ($next -replace '\s','')){
+    $part.Source.Expression=$next
+    $table.RequestRefresh([Microsoft.AnalysisServices.Tabular.RefreshType]::Full)
+   }
   }
-  $model.RequestRefresh([Microsoft.AnalysisServices.Tabular.RefreshType]::Full)
+  Write-Status 'Applying workbook changes'
   [void]$model.SaveChanges()
  } finally {if($server.Connected){$server.Disconnect()};$server.Dispose()}
 }
@@ -116,7 +121,14 @@ try{
  if(!$report){throw 'Open the extracted report using Start-Planning.'}
  $reportId=$report.ProcessId
  $proc=Get-Process -Id $reportId
- $dir=Split-Path $report.ExecutablePath
+ $actualExe=$report.ExecutablePath
+ for($a=0;$a -lt 30 -and !$actualExe;$a++){
+  Start-Sleep -Seconds 1
+  $report=Find-Report
+  if($report -and $report.ProcessId -eq $reportId){$actualExe=$report.ExecutablePath}
+ }
+ if(!$actualExe){throw 'Power BI did not supply its installation path. Wait for Desktop to load and restart Planning.'}
+ $dir=Split-Path -LiteralPath $actualExe
  if(!($dir.StartsWith("$env:ProgramFiles\",[StringComparison]::OrdinalIgnoreCase))){throw 'Power BI must be installed in Program Files.'}
  foreach($name in 'Microsoft.PowerBI.Amo.Core','Microsoft.PowerBI.Tabular'){
   [void][reflection.assembly]::LoadFrom("$dir\$name.dll")

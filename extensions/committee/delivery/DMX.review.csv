@@ -1,0 +1,28 @@
+﻿Workbook,Scenario,Cell,Actual,Expected,Result
+DMX,base,InputAudit!E3,OK,OK,PASS
+DMX,base,Offer!B9,1267.722,1267.722,PASS
+DMX,base,Offer!B11,13315.08,13315.08,PASS
+DMX,base,Reverse!B11,0.0,0,PASS
+DMX,base,Forecast!B35,0.0,0,PASS
+DMX,base,Forecast!B38,0.0,0,PASS
+DMX,base,Forecast!C35,0.0,0,PASS
+DMX,base,Forecast!C38,0.0,0,PASS
+DMX,base,Forecast!D35,0.0,0,PASS
+DMX,base,Forecast!D38,0.0,0,PASS
+DMX,base,Forecast!E35,0.0,0,PASS
+DMX,base,Forecast!E38,0.0,0,PASS
+DMX,base,Forecast!F35,0.0,0,PASS
+DMX,base,Forecast!F38,0.0,0,PASS
+DMX,base,Forecast!G35,0.0,0,PASS
+DMX,base,Forecast!G38,0.0,0,PASS
+DMX,Inputs!C5 = 0.1,Value!B15,91470.96979289512,91470.96979289512,PASS
+DMX,Capital!B7 = 0.105,Value!B15,76699.82984978992,76699.82984978992,PASS
+DMX,Capital!B13 = 0.5,Value!B15,83559.74757516538,83559.74757516538,PASS
+DMX,Pulse!B18 = 13500,Forecast!G5,180173.88506436883,180173.88506436883,PASS
+DMX,Parent!F5 = 0.8,Parent!G12,103538.85086066551,103538.85086066551,PASS
+DMX,Offer!B14 = None,InputAudit!E3,HOLD,HOLD,PASS
+DMX,Offer!B14 = =NA(),InputAudit!E3,HOLD,HOLD,PASS
+DMX,Offer!B14 = 0.0,InputAudit!E3,OK,OK,PASS
+DMX,Offer!B14 = 0.05,InputAudit!E3,OK,OK,PASS
+DMX,Offer!B14 = 1.05,InputAudit!E3,HOLD,HOLD,PASS
+DMX,Terminal!B9 = 0,Terminal!B12,Review,Review,PASS
