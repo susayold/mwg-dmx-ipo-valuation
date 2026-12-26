@@ -19,6 +19,13 @@ from mwg_dmx_analytics.valuation import (
 
 
 class ValuationTests(unittest.TestCase):
+    def test_invalid_valuation_inputs(self) -> None:
+        for value in ["NaN", "sNaN", "Infinity", "-Infinity"]:
+            with self.subTest(value=value), self.assertRaisesRegex(ValuationInputError, "finite"):
+                value_multiple_unit(dict(code="U", metric_value=10, valuation_multiple=2, net_debt=value))
+        with self.assertRaisesRegex(ValuationInputError, "terminal_growth"):
+            value_dcf_unit(dict(code="U", cash_flows=[10], discount_rate=0.1, terminal_growth=-1.1))
+
     def test_multiple_equity_bridge_and_ownership(self) -> None:
         result = value_multiple_unit(
             {

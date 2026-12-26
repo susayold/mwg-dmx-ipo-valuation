@@ -11,9 +11,12 @@ class ValuationInputError(ValueError):
 
 def _decimal(value: Any, field: str) -> Decimal:
     try:
-        return Decimal(str(value))
+        number = Decimal(str(value))
     except Exception as exc:
         raise ValuationInputError(f"{field} must be numeric; received {value!r}") from exc
+    if not number.is_finite():
+        raise ValuationInputError(f"{field} must be finite")
+    return number
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +54,8 @@ def value_dcf_unit(unit: Mapping[str, Any]) -> UnitValuationResult:
     cash_flows = [_decimal(value, "cash_flows") for value in raw_cash_flows]
     discount_rate = _decimal(unit.get("discount_rate"), "discount_rate")
     terminal_growth = _decimal(unit.get("terminal_growth"), "terminal_growth")
+    if terminal_growth < Decimal("-1"):
+        raise ValuationInputError("terminal_growth cannot be below -100%")
     if discount_rate <= terminal_growth:
         raise ValuationInputError("discount_rate must be greater than terminal_growth")
     if discount_rate <= Decimal("-1"):
