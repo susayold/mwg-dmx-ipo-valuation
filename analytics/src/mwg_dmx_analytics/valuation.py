@@ -270,12 +270,17 @@ def dcf_sensitivity_matrix(
     if not cash_flows:
         raise ValuationInputError("Sensitivity matrix requires explicit cash flows")
     custom_periods = list(discount_periods) if discount_periods is not None else None
+    # Materialize both axes once so a generator produces a full Cartesian grid.
+    rates = [_decimal(value, "discount_rate") for value in discount_rates]
+    growth = [_decimal(value, "terminal_growth") for value in terminal_growth_rates]
+    if not rates or not growth:
+        raise ValuationInputError("Sensitivity axes cannot be empty")
+    if len(set(rates)) != len(rates) or len(set(growth)) != len(growth):
+        raise ValuationInputError("Sensitivity axes require unique numeric values")
     matrix: dict[str, dict[str, Decimal]] = {}
-    for discount_rate_value in discount_rates:
-        discount_rate = _decimal(discount_rate_value, "discount_rate")
+    for discount_rate in rates:
         row: dict[str, Decimal] = {}
-        for terminal_growth_value in terminal_growth_rates:
-            terminal_growth = _decimal(terminal_growth_value, "terminal_growth")
+        for terminal_growth in growth:
             result = value_dcf_unit(
                 {
                     "code": "SENSITIVITY",

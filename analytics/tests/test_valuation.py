@@ -138,6 +138,19 @@ class ValuationTests(unittest.TestCase):
         self.assertLess(values["bear"], values["base"])
         self.assertLess(values["base"], values["bull"])
 
+    def test_sensitivity_consumes_each_axis_once(self) -> None:
+        axes = ([100, 110], [0.10, 0.12], [0.02, 0.03])
+        actual = dcf_sensitivity_matrix(*(iter(axis) for axis in axes))
+        self.assertEqual(actual, dcf_sensitivity_matrix(*axes))
+        self.assertEqual(sum(map(len, actual.values())), 4)
+        for growth in actual["0.1"]:
+            self.assertGreater(actual["0.1"][growth], actual["0.12"][growth])
+
+    def test_invalid_sensitivity_axes(self) -> None:
+        for rates, growth in [([], [0]), ([0.1], []), ([0.1, "0.10"], [0]), ([0.1], [0, 0])]:
+            with self.subTest(rates=rates, growth=growth), self.assertRaises(ValuationInputError):
+                dcf_sensitivity_matrix([100], rates, growth)
+
     def test_sensitivity_matrix_has_expected_shape(self) -> None:
         matrix = dcf_sensitivity_matrix([100, 110], [0.10, 0.12], [0.02, 0.03])
         self.assertEqual(set(matrix), {"0.1", "0.12"})
